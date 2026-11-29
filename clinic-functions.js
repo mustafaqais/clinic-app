@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.84 - Compact Single-Screen Medical History)
+// Clinic Master System - Complete, Unified & Updated Script (v17.85 - Fixed Medical History Labels & Grid)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -24,7 +24,7 @@ function applyCompactMedicalHistoryLayout() {
         #medHistoryModal .modal-content,
         #medHistoryModal .modal-box {
             width: 96% !important;
-            max-width: 960px !important;
+            max-width: 980px !important;
             max-height: 92vh !important;
             overflow-y: auto !important;
             padding: 14px 18px !important;
@@ -51,7 +51,7 @@ function applyCompactMedicalHistoryLayout() {
         #medHistoryModal .mh-fields-grid {
             display: grid !important;
             grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-            gap: 8px 12px !important;
+            gap: 10px 14px !important;
             align-items: start !important;
         }
         @media (max-width: 768px) {
@@ -59,33 +59,43 @@ function applyCompactMedicalHistoryLayout() {
                 grid-template-columns: 1fr !important;
             }
         }
-        #medHistoryModal .field-box,
-        #medHistoryModal .input-group,
-        #medHistoryModal [class*="mh-"] {
-            margin-bottom: 0 !important;
+        #medHistoryModal .mh-field-card {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 4px !important;
+            margin: 0 !important;
+            padding: 6px 8px !important;
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 9px !important;
+            box-sizing: border-box !important;
         }
-        #medHistoryModal label {
+        #medHistoryModal .mh-field-card label,
+        #medHistoryModal .mh-field-card .field-label,
+        #medHistoryModal .mh-field-card .mh-label {
             font-size: 0.78rem !important;
             font-weight: 700 !important;
-            margin-bottom: 3px !important;
-            display: inline-flex !important;
+            color: #0f172a !important;
+            margin: 0 !important;
+            display: flex !important;
             align-items: center !important;
             gap: 5px !important;
         }
-        #medHistoryModal input[type="text"],
-        #medHistoryModal input[type="number"],
-        #medHistoryModal select,
-        #medHistoryModal textarea {
+        #medHistoryModal .mh-field-card input[type="text"],
+        #medHistoryModal .mh-field-card input[type="number"],
+        #medHistoryModal .mh-field-card select,
+        #medHistoryModal .mh-field-card textarea {
+            width: 100% !important;
             min-height: 34px !important;
             height: auto !important;
-            rows: 1 !important;
-            padding: 5px 9px !important;
+            padding: 6px 9px !important;
             font-size: 0.82rem !important;
             line-height: 1.35 !important;
-            border-radius: 8px !important;
+            border-radius: 7px !important;
             box-sizing: border-box !important;
+            margin: 0 !important;
         }
-        #medHistoryModal textarea {
+        #medHistoryModal .mh-field-card textarea {
             min-height: 36px !important;
             max-height: 68px !important;
             resize: vertical !important;
@@ -109,29 +119,70 @@ function applyCompactMedicalHistoryLayout() {
         'mh-notes'
     ];
 
-    const fieldWrappers = [];
+    let grid = innerBox.querySelector('.mh-fields-grid');
+    if (!grid) {
+        grid = document.createElement('div');
+        grid.className = 'mh-fields-grid';
+    }
+
+    const cardsToPlace = [];
+
     fieldIds.forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        if (el.tagName === 'TEXTAREA') {
-            el.rows = 1;
-            el.style.height = '36px';
+        const inputEl = document.getElementById(id);
+        if (!inputEl) return;
+
+        if (inputEl.tagName === 'TEXTAREA') {
+            inputEl.rows = 1;
+            inputEl.style.height = '36px';
         }
-        const wrapper = el.closest('.field-box, .input-wrapper, .form-group') || el.parentElement;
-        if (wrapper && !fieldWrappers.includes(wrapper) && wrapper !== innerBox) {
-            fieldWrappers.push(wrapper);
+
+        let container = inputEl.closest('.field-box, .form-group, .input-group, .mh-field-card');
+
+        let labelNode = null;
+        if (!container) {
+            let prev = inputEl.previousElementSibling;
+            while (prev) {
+                if (prev.tagName === 'LABEL' || prev.classList.contains('field-label') || prev.classList.contains('mh-label')) {
+                    labelNode = prev;
+                    break;
+                }
+                prev = prev.previousElementSibling;
+            }
+            if (!labelNode && inputEl.parentElement && inputEl.parentElement !== innerBox) {
+                let parentPrev = inputEl.parentElement.previousElementSibling;
+                if (parentPrev && (parentPrev.tagName === 'LABEL' || parentPrev.classList.contains('field-label') || parentPrev.textContent.trim().length > 0)) {
+                    labelNode = parentPrev;
+                }
+            }
+
+            container = document.createElement('div');
+            container.className = 'mh-field-card';
+
+            if (labelNode) {
+                container.appendChild(labelNode);
+            }
+            const fieldParent = inputEl.parentElement;
+            if (fieldParent && fieldParent !== innerBox && fieldParent.children.length === 1) {
+                container.appendChild(fieldParent);
+            } else {
+                container.appendChild(inputEl);
+            }
+        } else {
+            container.classList.add('mh-field-card');
+        }
+
+        if (!cardsToPlace.includes(container)) {
+            cardsToPlace.push(container);
         }
     });
 
-    if (fieldWrappers.length >= 2) {
-        let grid = innerBox.querySelector('.mh-fields-grid');
-        if (!grid) {
-            grid = document.createElement('div');
-            grid.className = 'mh-fields-grid';
-            const firstWrapper = fieldWrappers[0];
-            firstWrapper.parentNode.insertBefore(grid, firstWrapper);
-            fieldWrappers.forEach(w => grid.appendChild(w));
+    if (cardsToPlace.length > 0) {
+        if (!grid.parentNode) {
+            cardsToPlace[0].parentNode.insertBefore(grid, cardsToPlace[0]);
         }
+        cardsToPlace.forEach(card => {
+            grid.appendChild(card);
+        });
     }
 }
 
@@ -1202,7 +1253,7 @@ function openBackupManager() {
 function exportJsonBackup() {
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.84",
+        version: "17.85",
         patients: patients,
         trashBin: trashBin,
         medicalDict: medicalDict,
@@ -1415,9 +1466,6 @@ async function scanFromDesktopScanner(visitId) {
     }
 }
 
-// ========================================================
-// [إدارة الشبكة والمشتركين والتحكم المركزي بالتجديد للمؤسس]
-// ========================================================
 function openNetworkHierarchy() {
     navigateTo('networkScreen', 'قاعدة بيانات المشتركين', 'إدارة الاشتراكات والتجديد المركزي');
     const container = document.getElementById('networkTreeContainer');
