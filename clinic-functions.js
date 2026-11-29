@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.87 - Separate Report Date Box & Custom Report Colors)
+// Clinic Master System - Complete, Unified & Updated Script (v17.88 - Draggable Date Box Fix & Dark Blue "To" Field)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -117,6 +117,19 @@ function applyCompactMedicalHistoryLayout() {
             font-family: 'Cairo', 'Tajawal', sans-serif !important;
             white-space: normal !important;
             word-break: break-word !important;
+        }
+        #repCanvasContainer .draggable-box.config-mode {
+            cursor: grab !important;
+            user-select: none !important;
+            -webkit-user-select: none !important;
+            touch-action: none !important;
+            z-index: 25 !important;
+        }
+        #repCanvasContainer .draggable-box.config-mode:active {
+            cursor: grabbing !important;
+        }
+        #repToText {
+            color: #1e3a8a !important;
         }
     `;
 
@@ -1272,7 +1285,7 @@ function openBackupManager() {
 function exportJsonBackup() {
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.87",
+        version: "17.88",
         patients: patients,
         trashBin: trashBin,
         medicalDict: medicalDict,
@@ -2960,6 +2973,11 @@ function initDraggableElements() {
 
 let repConfigModeActive = false;
 let repFontSizes = { patient: 15, date: 15, title: 17, to: 15, details: 15 };
+let activeRepDragBox = null;
+let repDragStartX = 0;
+let repDragStartY = 0;
+let repDragInitLeftPct = 0;
+let repDragInitTopPct = 0;
 
 function getReportDeviceStorageKey() {
     const width = window.innerWidth;
@@ -2972,53 +2990,69 @@ function getReportDeviceStorageKey() {
     }
 }
 
-function attachDragBehaviorToReportBox(box) {
-    if (!box || box.dataset.repDragBound === 'true') return;
-    box.dataset.repDragBound = 'true';
-    box.style.touchAction = 'none';
+if (!window.__repGlobalDragListenersBound) {
+    window.__repGlobalDragListenersBound = true;
 
-    const container = document.getElementById('repCanvasContainer');
-    let startX = 0, startY = 0, initialLeftPct = 0, initialTopPct = 0, dragging = false;
-
-    const onStart = (clientX, clientY, e) => {
-        if (!repConfigModeActive || !container) return;
+    document.addEventListener('pointerdown', e => {
+        if (!repConfigModeActive) return;
         if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
-        dragging = true;
-        startX = clientX;
-        startY = clientY;
+
+        const box = e.target.closest('#repCanvasContainer .draggable-box');
+        if (!box) return;
+
+        const container = document.getElementById('repCanvasContainer');
+        if (!container) return;
+
+        activeRepDragBox = box;
+        repDragStartX = e.clientX;
+        repDragStartY = e.clientY;
+
         const cWidth = container.clientWidth || 1;
         const cHeight = container.clientHeight || 1;
-        initialLeftPct = (box.offsetLeft / cWidth) * 100;
-        initialTopPct = (box.offsetTop / cHeight) * 100;
+
+        repDragInitLeftPct = (box.offsetLeft / cWidth) * 100;
+        repDragInitTopPct = (box.offsetTop / cHeight) * 100;
+
+        e.preventDefault();
         e.stopPropagation();
-    };
+    }, true);
 
-    const onMove = (clientX, clientY, e) => {
-        if (!dragging || !repConfigModeActive || !container) return;
+    window.addEventListener('pointermove', e => {
+        if (!activeRepDragBox || !repConfigModeActive) return;
+        const container = document.getElementById('repCanvasContainer');
+        if (!container) return;
+
         const cWidth = container.clientWidth || 1;
         const cHeight = container.clientHeight || 1;
-        const dx = clientX - startX;
-        const dy = clientY - startY;
-        box.style.left = (initialLeftPct + (dx / cWidth) * 100) + '%';
-        box.style.top = (initialTopPct + (dy / cHeight) * 100) + '%';
-        if (e && e.cancelable) e.preventDefault();
-    };
 
-    const onEnd = () => {
-        dragging = false;
-    };
+        const dx = e.clientX - repDragStartX;
+        const dy = e.clientY - repDragStartY;
 
-    box.addEventListener('pointerdown', e => onStart(e.clientX, e.clientY, e));
-    window.addEventListener('pointermove', e => { if (dragging) onMove(e.clientX, e.clientY, e); });
-    window.addEventListener('pointerup', onEnd);
+        const newLeftPct = repDragInitLeftPct + (dx / cWidth) * 100;
+        const newTopPct = repDragInitTopPct + (dy / cHeight) * 100;
 
-    box.addEventListener('touchstart', e => {
-        if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY, e);
-    }, { passive: true });
-    box.addEventListener('touchmove', e => {
-        if (dragging && e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY, e);
-    }, { passive: false });
-    box.addEventListener('touchend', onEnd);
+        activeRepDragBox.style.left = newLeftPct + '%';
+        activeRepDragBox.style.top = newTopPct + '%';
+    });
+
+    window.addEventListener('pointerup', () => {
+        activeRepDragBox = null;
+    });
+
+    window.addEventListener('pointercancel', () => {
+        activeRepDragBox = null;
+    });
+}
+
+function attachDragBehaviorToReportBox(box) {
+    if (!box) return;
+    box.style.touchAction = 'none';
+    box.style.pointerEvents = 'auto';
+    Array.from(box.children).forEach(child => {
+        if (!child.classList || !child.classList.contains('box-font-controls')) {
+            child.style.pointerEvents = 'none';
+        }
+    });
 }
 
 function ensureReportDateBoxExists() {
@@ -3030,7 +3064,7 @@ function ensureReportDateBoxExists() {
         dateBox = document.createElement('div');
         dateBox.id = 'repDragBoxDate';
         dateBox.className = 'draggable-box rep-rx-style-box';
-        dateBox.style.cssText = 'position: absolute; top: 34%; left: 68%; width: auto; min-width: 120px; z-index: 10; cursor: move;';
+        dateBox.style.cssText = 'position: absolute; top: 34%; left: 68%; width: auto; min-width: 120px; z-index: 15; cursor: move;';
         dateBox.innerHTML = `
             <span id="repDateText" class="rep-rx-style-box"></span>
             <div class="box-font-controls" style="display:none; gap:4px; margin-top:2px;">
@@ -3080,9 +3114,9 @@ function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', 
     const textEl = document.getElementById(textId);
     if (boxEl) {
         boxEl.classList.add('rep-rx-style-box');
-        boxEl.style.background = 'transparent';
-        boxEl.style.border = 'none';
-        boxEl.style.boxShadow = 'none';
+        boxEl.style.setProperty('background', 'transparent', 'important');
+        boxEl.style.setProperty('border', 'none', 'important');
+        boxEl.style.setProperty('box-shadow', 'none', 'important');
         boxEl.style.padding = '2px 4px';
         boxEl.style.maxWidth = '100%';
     }
@@ -3090,7 +3124,7 @@ function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', 
         textEl.classList.add('rep-rx-style-box');
         textEl.style.fontSize = fontSizePx + 'px';
         textEl.style.fontWeight = isBoldTitle ? '800' : '700';
-        textEl.style.color = textColor;
+        textEl.style.setProperty('color', textColor, 'important');
         textEl.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
         textEl.style.lineHeight = '1.55';
         textEl.style.whiteSpace = 'pre-wrap';
@@ -3161,8 +3195,8 @@ function openMedicalReportModal(visitId) {
     // الألوان المطلوبة: الاسم/العمر/الجنس أحمر، الجهة الموجهة أزرق غامق، التفاصيل والجهة أسود
     styleReportBoxLikeRx('repDragBoxPatient', 'repPatientText', repFontSizes.patient || 15, '#b91c1c', false);
     styleReportBoxLikeRx('repDragBoxDate', 'repDateText', repFontSizes.date || 15, '#000000', false);
-    styleReportBoxLikeRx('repDragBoxTitle', 'repTitleText', repFontSizes.title || 17, '#1e3a8a', true);
-    styleReportBoxLikeRx('repDragBoxTo', 'repToText', repFontSizes.to || 15, '#000000', false);
+    styleReportBoxLikeRx('repDragBoxTitle', 'repTitleText', repFontSizes.title || 17, '#000000', true);
+    styleReportBoxLikeRx('repDragBoxTo', 'repToText', repFontSizes.to || 15, '#1e3a8a', true);
     styleReportBoxLikeRx('repDragBoxDetails', 'repDetailsText', repFontSizes.details || 15, '#000000', false);
 
     loadRepLayoutPositions();
@@ -3171,6 +3205,7 @@ function openMedicalReportModal(visitId) {
 }
 
 function closeMedicalReportModal() {
+    activeRepDragBox = null;
     const modal = document.getElementById('medicalReportModal');
     if (modal) modal.style.display = 'none';
 }
@@ -3178,6 +3213,9 @@ function closeMedicalReportModal() {
 function toggleRepConfigMode() {
     ensureReportDateBoxExists();
     repConfigModeActive = !repConfigModeActive;
+    if (!repConfigModeActive) {
+        activeRepDragBox = null;
+    }
     const boxes = ['repDragBoxPatient', 'repDragBoxDate', 'repDragBoxTitle', 'repDragBoxTo', 'repDragBoxDetails'];
     boxes.forEach(id => {
         const el = document.getElementById(id);
@@ -3293,8 +3331,8 @@ function loadRepLayoutPositions() {
 
     styleReportBoxLikeRx('repDragBoxPatient', 'repPatientText', repFontSizes.patient || 15, '#b91c1c', false);
     styleReportBoxLikeRx('repDragBoxDate', 'repDateText', repFontSizes.date || 15, '#000000', false);
-    styleReportBoxLikeRx('repDragBoxTitle', 'repTitleText', repFontSizes.title || 17, '#1e3a8a', true);
-    styleReportBoxLikeRx('repDragBoxTo', 'repToText', repFontSizes.to || 15, '#000000', false);
+    styleReportBoxLikeRx('repDragBoxTitle', 'repTitleText', repFontSizes.title || 17, '#000000', true);
+    styleReportBoxLikeRx('repDragBoxTo', 'repToText', repFontSizes.to || 15, '#1e3a8a', true);
     styleReportBoxLikeRx('repDragBoxDetails', 'repDetailsText', repFontSizes.details || 15, '#000000', false);
 }
 
