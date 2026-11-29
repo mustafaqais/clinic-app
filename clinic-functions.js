@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.89 - Unified Date Box Controls & App Arabic Font)
+// Clinic Master System - Complete, Unified & Updated Script (v17.90 - Fitted Report Boxes & Full Date Box Drag/Resize)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -137,16 +137,30 @@ function applyCompactMedicalHistoryLayout() {
             white-space: pre-wrap !important;
             word-break: break-word !important;
         }
+        #repCanvasContainer .draggable-box {
+            position: absolute !important;
+            width: fit-content !important;
+            max-width: 92% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            padding: 2px 6px !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+            z-index: 25 !important;
+        }
         #repCanvasContainer .draggable-box.config-mode {
             cursor: grab !important;
             user-select: none !important;
             -webkit-user-select: none !important;
             touch-action: none !important;
-            z-index: 30 !important;
-            outline: 1px dashed rgba(13, 148, 136, 0.45);
+            z-index: 35 !important;
+            outline: 1.5px dashed rgba(13, 148, 136, 0.75) !important;
+            background: rgba(255, 255, 255, 0.65) !important;
+            border-radius: 6px !important;
         }
         #repCanvasContainer .draggable-box.config-mode:active {
             cursor: grabbing !important;
+            outline: 2px solid #0d9488 !important;
         }
         #repToText {
             color: #1e3a8a !important;
@@ -1305,7 +1319,7 @@ function openBackupManager() {
 function exportJsonBackup() {
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.89",
+        version: "17.90",
         patients: patients,
         trashBin: trashBin,
         medicalDict: medicalDict,
@@ -3010,12 +3024,22 @@ function getReportDeviceStorageKey() {
     }
 }
 
+function getPointerCoords(e) {
+    if (e.touches && e.touches.length > 0) {
+        return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+    if (e.changedTouches && e.changedTouches.length > 0) {
+        return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+    }
+    return { x: e.clientX, y: e.clientY };
+}
+
 if (!window.__repGlobalDragListenersBound) {
     window.__repGlobalDragListenersBound = true;
 
-    document.addEventListener('pointerdown', e => {
+    const handleRepStart = (e) => {
         if (!repConfigModeActive) return;
-        if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+        if (e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('.box-font-controls')) return;
 
         const box = e.target.closest('#repCanvasContainer .draggable-box');
         if (!box) return;
@@ -3023,9 +3047,12 @@ if (!window.__repGlobalDragListenersBound) {
         const container = document.getElementById('repCanvasContainer');
         if (!container) return;
 
+        const pt = getPointerCoords(e);
+        if (typeof pt.x !== 'number' || typeof pt.y !== 'number') return;
+
         activeRepDragBox = box;
-        repDragStartX = e.clientX;
-        repDragStartY = e.clientY;
+        repDragStartX = pt.x;
+        repDragStartY = pt.y;
 
         const cWidth = container.clientWidth || 1;
         const cHeight = container.clientHeight || 1;
@@ -3035,41 +3062,54 @@ if (!window.__repGlobalDragListenersBound) {
 
         e.preventDefault();
         e.stopPropagation();
-    }, true);
+    };
 
-    window.addEventListener('pointermove', e => {
+    const handleRepMove = (e) => {
         if (!activeRepDragBox || !repConfigModeActive) return;
         const container = document.getElementById('repCanvasContainer');
         if (!container) return;
 
+        const pt = getPointerCoords(e);
+        if (typeof pt.x !== 'number' || typeof pt.y !== 'number') return;
+
         const cWidth = container.clientWidth || 1;
         const cHeight = container.clientHeight || 1;
 
-        const dx = e.clientX - repDragStartX;
-        const dy = e.clientY - repDragStartY;
+        const dx = pt.x - repDragStartX;
+        const dy = pt.y - repDragStartY;
 
         const newLeftPct = repDragInitLeftPct + (dx / cWidth) * 100;
         const newTopPct = repDragInitTopPct + (dy / cHeight) * 100;
 
         activeRepDragBox.style.left = newLeftPct + '%';
         activeRepDragBox.style.top = newTopPct + '%';
-    });
+        activeRepDragBox.style.width = 'fit-content';
+        activeRepDragBox.style.height = 'auto';
 
-    window.addEventListener('pointerup', () => {
-        activeRepDragBox = null;
-    });
+        if (e.cancelable) e.preventDefault();
+    };
 
-    window.addEventListener('pointercancel', () => {
+    const handleRepEnd = () => {
         activeRepDragBox = null;
-    });
+    };
+
+    document.addEventListener('pointerdown', handleRepStart, true);
+    window.addEventListener('pointermove', handleRepMove);
+    window.addEventListener('pointerup', handleRepEnd);
+    window.addEventListener('pointercancel', handleRepEnd);
+
+    document.addEventListener('touchstart', handleRepStart, { passive: false, capture: true });
+    window.addEventListener('touchmove', handleRepMove, { passive: false });
+    window.addEventListener('touchend', handleRepEnd);
+    window.addEventListener('touchcancel', handleRepEnd);
 }
 
 function buildUnifiedBoxControlsHtml(boxKey, labelText) {
     return `
-        <div class="box-font-controls rep-unified-bar" style="display:${repConfigModeActive ? 'flex' : 'none'}; align-items:center; gap:6px; margin-bottom:4px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:4px 8px; width:fit-content;">
-            <button type="button" onclick="event.stopPropagation(); changeRepBoxFontSize('${boxKey}', 1)" style="width:26px; height:24px; border:none; border-radius:5px; background:#0d9488; color:#fff; font-weight:800; font-size:0.9rem; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">+</button>
-            <button type="button" onclick="event.stopPropagation(); changeRepBoxFontSize('${boxKey}', -1)" style="width:26px; height:24px; border:none; border-radius:5px; background:#334155; color:#fff; font-weight:800; font-size:0.9rem; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">-</button>
-            <span style="font-size:0.78rem; font-weight:700; color:#1e293b; padding-inline:4px;">${labelText}</span>
+        <div class="box-font-controls rep-unified-bar" style="display:${repConfigModeActive ? 'inline-flex' : 'none'}; align-items:center; gap:5px; margin-bottom:3px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:7px; padding:3px 7px; width:fit-content; height:auto;">
+            <button type="button" onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation(); changeRepBoxFontSize('${boxKey}', 1)" style="width:24px; height:22px; border:none; border-radius:5px; background:#0d9488; color:#fff; font-weight:800; font-size:0.85rem; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">+</button>
+            <button type="button" onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation(); changeRepBoxFontSize('${boxKey}', -1)" style="width:24px; height:22px; border:none; border-radius:5px; background:#334155; color:#fff; font-weight:800; font-size:0.85rem; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">-</button>
+            <span style="font-size:0.75rem; font-weight:700; color:#1e293b; padding-inline:3px;">${labelText}</span>
         </div>
     `;
 }
@@ -3084,8 +3124,10 @@ function attachDragBehaviorToReportBox(box, boxKey, labelText) {
     }
     box.style.touchAction = 'none';
     box.style.pointerEvents = 'auto';
+    box.style.width = 'fit-content';
+    box.style.height = 'auto';
+    box.style.minHeight = '0';
 
-    // توحيد شريط التحكم ليطابق بقية البوكسات (+ / - / تسمية) وإزالة أي أزرار -A / +A قديمة
     const oldControls = Array.from(box.querySelectorAll('.box-font-controls'));
     oldControls.forEach(ctrl => ctrl.remove());
 
@@ -3101,6 +3143,9 @@ function attachDragBehaviorToReportBox(box, boxKey, labelText) {
     Array.from(box.children).forEach(child => {
         if (!child.classList || !child.classList.contains('box-font-controls')) {
             child.style.pointerEvents = 'none';
+            child.style.display = 'block';
+            child.style.width = 'fit-content';
+            child.style.height = 'auto';
         } else {
             child.style.pointerEvents = 'auto';
         }
@@ -3116,7 +3161,7 @@ function ensureReportDateBoxExists() {
         dateBox = document.createElement('div');
         dateBox.id = 'repDragBoxDate';
         dateBox.className = 'draggable-box rep-rx-style-box';
-        dateBox.style.cssText = 'position: absolute; top: 34%; left: 68%; width: auto; min-width: 120px; z-index: 20; cursor: move;';
+        dateBox.style.cssText = 'position: absolute; top: 34%; left: 65%; width: fit-content; height: auto; z-index: 25;';
         dateBox.innerHTML = `<span id="repDateText" class="rep-rx-style-box"></span>`;
         container.appendChild(dateBox);
     } else if (!document.getElementById('repDateText')) {
@@ -3174,12 +3219,15 @@ function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', 
     const textEl = document.getElementById(textId);
     if (boxEl) {
         boxEl.classList.add('rep-rx-style-box');
-        boxEl.style.setProperty('background', 'transparent', 'important');
+        boxEl.style.setProperty('background', repConfigModeActive ? 'rgba(255, 255, 255, 0.65)' : 'transparent', 'important');
         boxEl.style.setProperty('border', 'none', 'important');
         boxEl.style.setProperty('box-shadow', 'none', 'important');
         boxEl.style.setProperty('font-family', appFont, 'important');
-        boxEl.style.padding = '2px 4px';
-        boxEl.style.maxWidth = '100%';
+        boxEl.style.width = 'fit-content';
+        boxEl.style.height = 'auto';
+        boxEl.style.minHeight = '0';
+        boxEl.style.padding = '2px 6px';
+        boxEl.style.maxWidth = '92%';
     }
     if (textEl) {
         textEl.classList.add('rep-rx-style-box');
@@ -3187,7 +3235,9 @@ function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', 
         textEl.style.fontWeight = isBoldTitle ? '800' : '700';
         textEl.style.setProperty('color', textColor, 'important');
         textEl.style.setProperty('font-family', appFont, 'important');
-        textEl.style.lineHeight = '1.55';
+        textEl.style.lineHeight = '1.5';
+        textEl.style.width = 'fit-content';
+        textEl.style.height = 'auto';
         textEl.style.whiteSpace = 'pre-wrap';
         textEl.style.wordBreak = 'break-word';
     }
@@ -3284,7 +3334,7 @@ function toggleRepConfigMode() {
             if (repConfigModeActive) el.classList.add('config-mode');
             else el.classList.remove('config-mode');
             const ctrls = el.querySelector('.box-font-controls');
-            if (ctrls) ctrls.style.display = repConfigModeActive ? 'flex' : 'none';
+            if (ctrls) ctrls.style.display = repConfigModeActive ? 'inline-flex' : 'none';
         }
     });
 
@@ -3304,11 +3354,12 @@ function changeRepBoxFontSize(boxKey, delta) {
     const appFont = getAppArabicFontFamily();
     repFontSizes[boxKey] = Math.max(10, Math.min(34, (repFontSizes[boxKey] || 15) + delta));
     let targetId = '';
-    if (boxKey === 'patient') targetId = 'repPatientText';
-    else if (boxKey === 'date') targetId = 'repDateText';
-    else if (boxKey === 'title') targetId = 'repTitleText';
-    else if (boxKey === 'to') targetId = 'repToText';
-    else if (boxKey === 'details') targetId = 'repDetailsText';
+    let boxId = '';
+    if (boxKey === 'patient') { targetId = 'repPatientText'; boxId = 'repDragBoxPatient'; }
+    else if (boxKey === 'date') { targetId = 'repDateText'; boxId = 'repDragBoxDate'; }
+    else if (boxKey === 'title') { targetId = 'repTitleText'; boxId = 'repDragBoxTitle'; }
+    else if (boxKey === 'to') { targetId = 'repToText'; boxId = 'repDragBoxTo'; }
+    else if (boxKey === 'details') { targetId = 'repDetailsText'; boxId = 'repDragBoxDetails'; }
 
     const el = document.getElementById(targetId);
     if (el) {
@@ -3316,7 +3367,14 @@ function changeRepBoxFontSize(boxKey, delta) {
         el.style.whiteSpace = 'pre-wrap';
         el.style.wordBreak = 'break-word';
         el.style.setProperty('font-family', appFont, 'important');
-        el.style.lineHeight = '1.55';
+        el.style.lineHeight = '1.5';
+        el.style.width = 'fit-content';
+        el.style.height = 'auto';
+    }
+    const boxEl = document.getElementById(boxId);
+    if (boxEl) {
+        boxEl.style.width = 'fit-content';
+        boxEl.style.height = 'auto';
     }
 }
 
@@ -3333,12 +3391,11 @@ function saveRepLayoutPositions() {
         if (el) {
             const leftPx = el.offsetLeft;
             const topPx = el.offsetTop;
-            const widthPx = el.offsetWidth;
 
             positions[id] = {
                 top: ((topPx / cHeight) * 100) + '%',
                 left: ((leftPx / cWidth) * 100) + '%',
-                width: ((widthPx / cWidth) * 100) + '%'
+                width: 'fit-content'
             };
         }
     });
@@ -3377,10 +3434,9 @@ function loadRepLayoutPositions() {
                 if (el && data[id]) {
                     if (data[id].top) el.style.top = data[id].top;
                     if (data[id].left) el.style.left = data[id].left;
-                    if (data[id].width) {
-                        el.style.width = data[id].width;
-                        el.style.maxWidth = '100%';
-                    }
+                    el.style.width = 'fit-content';
+                    el.style.height = 'auto';
+                    el.style.maxWidth = '92%';
                 }
             });
             if (data.fontSizes) {
