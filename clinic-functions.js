@@ -1,10 +1,22 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.85 - Fixed Medical History Labels & Grid)
+// Clinic Master System - Complete, Unified & Updated Script (v17.86 - Prescription-Matched Medical Report & Fixed Medical History)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
 window.targetNodeUidToDelete = window.targetNodeUidToDelete || null;
 window.targetNodeEmailToDelete = window.targetNodeEmailToDelete || null;
+
+function formatReportDetailsForDisplay(rawText) {
+    if (!rawText || !rawText.trim()) return '';
+    const lines = rawText.split('\n').map(l => l.trim()).filter(l => l !== '');
+    if (lines.length <= 1) {
+        return rawText;
+    }
+    return lines.map((line, idx) => {
+        const cleanLine = line.replace(/^[\d\-\•\*\.]+\s*/, '').trim();
+        return `${idx + 1}. ${cleanLine}`;
+    }).join('\n');
+}
 
 function applyCompactMedicalHistoryLayout() {
     const styleId = 'compact-med-history-style';
@@ -99,6 +111,13 @@ function applyCompactMedicalHistoryLayout() {
             min-height: 36px !important;
             max-height: 68px !important;
             resize: vertical !important;
+        }
+        #repCanvasContainer .rep-rx-style-box {
+            background: transparent !important;
+            color: #0f172a !important;
+            font-family: 'Cairo', 'Tajawal', sans-serif !important;
+            white-space: normal !important;
+            word-break: break-word !important;
         }
     `;
 
@@ -1253,7 +1272,7 @@ function openBackupManager() {
 function exportJsonBackup() {
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.85",
+        version: "17.86",
         patients: patients,
         trashBin: trashBin,
         medicalDict: medicalDict,
@@ -2940,7 +2959,7 @@ function initDraggableElements() {
 }
 
 let repConfigModeActive = false;
-let repFontSizes = { patient: 14, title: 16, to: 15, details: 15 };
+let repFontSizes = { patient: 15, title: 17, to: 15, details: 15 };
 
 function getReportDeviceStorageKey() {
     const width = window.innerWidth;
@@ -2981,6 +3000,29 @@ function updateReportFieldData(visitId, fieldName, value) {
     savePatientToCloudAndLocal(patient);
 }
 
+function styleReportBoxLikeRx(boxId, textId, fontSizePx, isBoldTitle = false) {
+    const boxEl = document.getElementById(boxId);
+    const textEl = document.getElementById(textId);
+    if (boxEl) {
+        boxEl.classList.add('rep-rx-style-box');
+        boxEl.style.background = 'transparent';
+        boxEl.style.border = 'none';
+        boxEl.style.boxShadow = 'none';
+        boxEl.style.padding = '2px 4px';
+        boxEl.style.maxWidth = '100%';
+    }
+    if (textEl) {
+        textEl.classList.add('rep-rx-style-box');
+        textEl.style.fontSize = fontSizePx + 'px';
+        textEl.style.fontWeight = isBoldTitle ? '800' : '700';
+        textEl.style.color = '#000000';
+        textEl.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
+        textEl.style.lineHeight = '1.55';
+        textEl.style.whiteSpace = 'pre-wrap';
+        textEl.style.wordBreak = 'break-word';
+    }
+}
+
 function openMedicalReportModal(visitId) {
     currentVisitIdForModal = visitId;
     const modal = document.getElementById('medicalReportModal');
@@ -3011,10 +3053,10 @@ function openMedicalReportModal(visitId) {
     let pName = patient ? patient.name : 'مريض';
     let pAge = patient ? patient.age : '';
     let pGender = patient ? (patient.gender || '') : '';
-    let pCity = patient && patient.city ? ' | المحافظة: ' + patient.city : '';
     let visitDate = visit ? (visit.date || getTodayFormatted()) : getTodayFormatted();
 
-    let patDetailsStr = "الاسم: " + pName + " | العمر: " + pAge + " | الجنس: " + pGender + pCity + " | التاريخ: " + visitDate;
+    // مطابقة صياغة بيانات المريض والتاريخ لأسلوب الراجيتة مع بقاء السطر واضحاً ومرتباً
+    let patDetailsStr = `Name: ${pName} | Age: ${pAge}${pGender ? ' | ' + pGender : ''}    |    Date: ${visitDate}`;
     const repPatText = document.getElementById('repPatientText');
     if (repPatText) repPatText.textContent = patDetailsStr;
 
@@ -3033,15 +3075,13 @@ function openMedicalReportModal(visitId) {
     const repDetailsText = document.getElementById('repDetailsText');
 
     if (repTitleText) repTitleText.textContent = titleVal || "تقرير طبي";
-    if (repToText) repToText.textContent = toVal ? "إلى: " + toVal : "";
-    
-    if (repDetailsText) {
-        repDetailsText.textContent = detailsVal;
-        repDetailsText.style.whiteSpace = 'pre-wrap';
-        repDetailsText.style.wordBreak = 'break-word';
-        repDetailsText.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
-        repDetailsText.style.lineHeight = '1.6';
-    }
+    if (repToText) repToText.textContent = toVal ? `To / إلى: ${toVal}` : "";
+    if (repDetailsText) repDetailsText.textContent = formatReportDetailsForDisplay(detailsVal);
+
+    styleReportBoxLikeRx('repDragBoxPatient', 'repPatientText', repFontSizes.patient || 15, false);
+    styleReportBoxLikeRx('repDragBoxTitle', 'repTitleText', repFontSizes.title || 17, true);
+    styleReportBoxLikeRx('repDragBoxTo', 'repToText', repFontSizes.to || 15, false);
+    styleReportBoxLikeRx('repDragBoxDetails', 'repDetailsText', repFontSizes.details || 15, false);
 
     loadRepLayoutPositions();
     setTimeout(loadRepLayoutPositions, 50);
@@ -3077,7 +3117,7 @@ function toggleRepConfigMode() {
 }
 
 function changeRepBoxFontSize(boxKey, delta) {
-    repFontSizes[boxKey] = Math.max(10, Math.min(30, (repFontSizes[boxKey] || 14) + delta));
+    repFontSizes[boxKey] = Math.max(10, Math.min(30, (repFontSizes[boxKey] || 15) + delta));
     let targetId = '';
     if (boxKey === 'patient') targetId = 'repPatientText';
     else if (boxKey === 'title') targetId = 'repTitleText';
@@ -3087,11 +3127,11 @@ function changeRepBoxFontSize(boxKey, delta) {
     const el = document.getElementById(targetId);
     if (el) {
         el.style.fontSize = repFontSizes[boxKey] + 'px';
-        if (boxKey === 'details') {
-            el.style.whiteSpace = 'pre-wrap';
-            el.style.wordBreak = 'break-word';
-            el.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
-        }
+        el.style.whiteSpace = 'pre-wrap';
+        el.style.wordBreak = 'break-word';
+        el.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
+        el.style.lineHeight = '1.55';
+        el.style.color = '#000000';
     }
 }
 
@@ -3160,18 +3200,10 @@ function loadRepLayoutPositions() {
                 repFontSizes = data.fontSizes;
             }
             
-            if (document.getElementById('repPatientText')) document.getElementById('repPatientText').style.fontSize = (repFontSizes.patient || 14) + 'px';
-            if (document.getElementById('repTitleText')) document.getElementById('repTitleText').style.fontSize = (repFontSizes.title || 16) + 'px';
-            if (document.getElementById('repToText')) document.getElementById('repToText').style.fontSize = (repFontSizes.to || 15) + 'px';
-            
-            const detailsEl = document.getElementById('repDetailsText');
-            if (detailsEl) {
-                detailsEl.style.fontSize = (repFontSizes.details || 15) + 'px';
-                detailsEl.style.whiteSpace = 'pre-wrap';
-                detailsEl.style.wordBreak = 'break-word';
-                detailsEl.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
-                detailsEl.style.lineHeight = '1.6';
-            }
+            styleReportBoxLikeRx('repDragBoxPatient', 'repPatientText', repFontSizes.patient || 15, false);
+            styleReportBoxLikeRx('repDragBoxTitle', 'repTitleText', repFontSizes.title || 17, true);
+            styleReportBoxLikeRx('repDragBoxTo', 'repToText', repFontSizes.to || 15, false);
+            styleReportBoxLikeRx('repDragBoxDetails', 'repDetailsText', repFontSizes.details || 15, false);
         } catch(e) {
             console.log("Error loading rep layout:", e);
         }
