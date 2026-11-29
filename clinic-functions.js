@@ -1,10 +1,22 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.88 - Draggable Date Box Fix & Dark Blue "To" Field)
+// Clinic Master System - Complete, Unified & Updated Script (v17.89 - Unified Date Box Controls & App Arabic Font)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
 window.targetNodeUidToDelete = window.targetNodeUidToDelete || null;
 window.targetNodeEmailToDelete = window.targetNodeEmailToDelete || null;
+
+function getAppArabicFontFamily() {
+    let bodyFont = '';
+    if (document.body) {
+        bodyFont = window.getComputedStyle(document.body).fontFamily || '';
+    }
+    const cleanBodyFont = bodyFont.replace(/["']/g, '').trim();
+    if (cleanBodyFont && !cleanBodyFont.toLowerCase().includes('playfair')) {
+        return cleanBodyFont;
+    }
+    return "'Cairo', 'Tajawal', 'Noto Kufi Arabic', 'IBM Plex Sans Arabic', sans-serif";
+}
 
 function formatReportDetailsForDisplay(rawText) {
     if (!rawText || !rawText.trim()) return '';
@@ -19,6 +31,7 @@ function formatReportDetailsForDisplay(rawText) {
 }
 
 function applyCompactMedicalHistoryLayout() {
+    const appFont = getAppArabicFontFamily();
     const styleId = 'compact-med-history-style';
     let styleEl = document.getElementById(styleId);
     if (!styleEl) {
@@ -112,10 +125,16 @@ function applyCompactMedicalHistoryLayout() {
             max-height: 68px !important;
             resize: vertical !important;
         }
+        #medicalReportModal,
+        #medicalReportModal *,
+        #repCanvasContainer,
+        #repCanvasContainer *,
+        .rep-rx-style-box {
+            font-family: ${appFont} !important;
+        }
         #repCanvasContainer .rep-rx-style-box {
             background: transparent !important;
-            font-family: 'Cairo', 'Tajawal', sans-serif !important;
-            white-space: normal !important;
+            white-space: pre-wrap !important;
             word-break: break-word !important;
         }
         #repCanvasContainer .draggable-box.config-mode {
@@ -123,7 +142,8 @@ function applyCompactMedicalHistoryLayout() {
             user-select: none !important;
             -webkit-user-select: none !important;
             touch-action: none !important;
-            z-index: 25 !important;
+            z-index: 30 !important;
+            outline: 1px dashed rgba(13, 148, 136, 0.45);
         }
         #repCanvasContainer .draggable-box.config-mode:active {
             cursor: grabbing !important;
@@ -1285,7 +1305,7 @@ function openBackupManager() {
 function exportJsonBackup() {
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.88",
+        version: "17.89",
         patients: patients,
         trashBin: trashBin,
         medicalDict: medicalDict,
@@ -3044,13 +3064,45 @@ if (!window.__repGlobalDragListenersBound) {
     });
 }
 
-function attachDragBehaviorToReportBox(box) {
+function buildUnifiedBoxControlsHtml(boxKey, labelText) {
+    return `
+        <div class="box-font-controls rep-unified-bar" style="display:${repConfigModeActive ? 'flex' : 'none'}; align-items:center; gap:6px; margin-bottom:4px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:4px 8px; width:fit-content;">
+            <button type="button" onclick="event.stopPropagation(); changeRepBoxFontSize('${boxKey}', 1)" style="width:26px; height:24px; border:none; border-radius:5px; background:#0d9488; color:#fff; font-weight:800; font-size:0.9rem; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">+</button>
+            <button type="button" onclick="event.stopPropagation(); changeRepBoxFontSize('${boxKey}', -1)" style="width:26px; height:24px; border:none; border-radius:5px; background:#334155; color:#fff; font-weight:800; font-size:0.9rem; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">-</button>
+            <span style="font-size:0.78rem; font-weight:700; color:#1e293b; padding-inline:4px;">${labelText}</span>
+        </div>
+    `;
+}
+
+function attachDragBehaviorToReportBox(box, boxKey, labelText) {
     if (!box) return;
+    box.classList.add('draggable-box', 'rep-rx-style-box');
+    if (repConfigModeActive) {
+        box.classList.add('config-mode');
+    } else {
+        box.classList.remove('config-mode');
+    }
     box.style.touchAction = 'none';
     box.style.pointerEvents = 'auto';
+
+    // توحيد شريط التحكم ليطابق بقية البوكسات (+ / - / تسمية) وإزالة أي أزرار -A / +A قديمة
+    const oldControls = Array.from(box.querySelectorAll('.box-font-controls'));
+    oldControls.forEach(ctrl => ctrl.remove());
+
+    if (boxKey && labelText) {
+        const temp = document.createElement('div');
+        temp.innerHTML = buildUnifiedBoxControlsHtml(boxKey, labelText).trim();
+        const barEl = temp.firstElementChild;
+        if (barEl) {
+            box.insertBefore(barEl, box.firstChild);
+        }
+    }
+
     Array.from(box.children).forEach(child => {
         if (!child.classList || !child.classList.contains('box-font-controls')) {
             child.style.pointerEvents = 'none';
+        } else {
+            child.style.pointerEvents = 'auto';
         }
     });
 }
@@ -3064,20 +3116,27 @@ function ensureReportDateBoxExists() {
         dateBox = document.createElement('div');
         dateBox.id = 'repDragBoxDate';
         dateBox.className = 'draggable-box rep-rx-style-box';
-        dateBox.style.cssText = 'position: absolute; top: 34%; left: 68%; width: auto; min-width: 120px; z-index: 15; cursor: move;';
-        dateBox.innerHTML = `
-            <span id="repDateText" class="rep-rx-style-box"></span>
-            <div class="box-font-controls" style="display:none; gap:4px; margin-top:2px;">
-                <button type="button" onclick="event.stopPropagation(); changeRepBoxFontSize('date', 1)">A+</button>
-                <button type="button" onclick="event.stopPropagation(); changeRepBoxFontSize('date', -1)">A-</button>
-            </div>
-        `;
+        dateBox.style.cssText = 'position: absolute; top: 34%; left: 68%; width: auto; min-width: 120px; z-index: 20; cursor: move;';
+        dateBox.innerHTML = `<span id="repDateText" class="rep-rx-style-box"></span>`;
         container.appendChild(dateBox);
+    } else if (!document.getElementById('repDateText')) {
+        const span = document.createElement('span');
+        span.id = 'repDateText';
+        span.className = 'rep-rx-style-box';
+        dateBox.appendChild(span);
     }
 
-    ['repDragBoxPatient', 'repDragBoxDate', 'repDragBoxTitle', 'repDragBoxTo', 'repDragBoxDetails'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) attachDragBehaviorToReportBox(el);
+    const boxMeta = [
+        { id: 'repDragBoxPatient', key: 'patient', label: 'خط المريض:' },
+        { id: 'repDragBoxDate', key: 'date', label: 'خط التاريخ:' },
+        { id: 'repDragBoxTitle', key: 'title', label: 'خط العنوان:' },
+        { id: 'repDragBoxTo', key: 'to', label: 'خط الجهة الموجهة:' },
+        { id: 'repDragBoxDetails', key: 'details', label: 'خط التفاصيل:' }
+    ];
+
+    boxMeta.forEach(item => {
+        const el = document.getElementById(item.id);
+        if (el) attachDragBehaviorToReportBox(el, item.key, item.label);
     });
 }
 
@@ -3110,6 +3169,7 @@ function updateReportFieldData(visitId, fieldName, value) {
 }
 
 function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', isBoldTitle = false) {
+    const appFont = getAppArabicFontFamily();
     const boxEl = document.getElementById(boxId);
     const textEl = document.getElementById(textId);
     if (boxEl) {
@@ -3117,6 +3177,7 @@ function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', 
         boxEl.style.setProperty('background', 'transparent', 'important');
         boxEl.style.setProperty('border', 'none', 'important');
         boxEl.style.setProperty('box-shadow', 'none', 'important');
+        boxEl.style.setProperty('font-family', appFont, 'important');
         boxEl.style.padding = '2px 4px';
         boxEl.style.maxWidth = '100%';
     }
@@ -3125,7 +3186,7 @@ function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', 
         textEl.style.fontSize = fontSizePx + 'px';
         textEl.style.fontWeight = isBoldTitle ? '800' : '700';
         textEl.style.setProperty('color', textColor, 'important');
-        textEl.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
+        textEl.style.setProperty('font-family', appFont, 'important');
         textEl.style.lineHeight = '1.55';
         textEl.style.whiteSpace = 'pre-wrap';
         textEl.style.wordBreak = 'break-word';
@@ -3138,6 +3199,7 @@ function openMedicalReportModal(visitId) {
     if (!modal) return;
     modal.style.display = 'flex';
 
+    applyCompactMedicalHistoryLayout();
     ensureReportDateBoxExists();
 
     let savedRxImg = currentDoctorRxImage || localStorage.getItem('doctor_rx_template') || localStorage.getItem('clinic_rx_image') || '';
@@ -3166,7 +3228,6 @@ function openMedicalReportModal(visitId) {
     let pGender = patient ? (patient.gender || '') : '';
     let visitDate = visit ? (visit.date || getTodayFormatted()) : getTodayFormatted();
 
-    // الاسم والعمر والجنس في بوكس مستقل، والتاريخ في بوكس مستقل لوحده
     let patDetailsStr = `Name: ${pName} | Age: ${pAge}${pGender ? ' | ' + pGender : ''}`;
     const repPatText = document.getElementById('repPatientText');
     if (repPatText) repPatText.textContent = patDetailsStr;
@@ -3192,7 +3253,6 @@ function openMedicalReportModal(visitId) {
     if (repToText) repToText.textContent = toVal ? `إلى: ${toVal}` : "";
     if (repDetailsText) repDetailsText.textContent = formatReportDetailsForDisplay(detailsVal);
 
-    // الألوان المطلوبة: الاسم/العمر/الجنس أحمر، الجهة الموجهة أزرق غامق، التفاصيل والجهة أسود
     styleReportBoxLikeRx('repDragBoxPatient', 'repPatientText', repFontSizes.patient || 15, '#b91c1c', false);
     styleReportBoxLikeRx('repDragBoxDate', 'repDateText', repFontSizes.date || 15, '#000000', false);
     styleReportBoxLikeRx('repDragBoxTitle', 'repTitleText', repFontSizes.title || 17, '#000000', true);
@@ -3211,11 +3271,12 @@ function closeMedicalReportModal() {
 }
 
 function toggleRepConfigMode() {
-    ensureReportDateBoxExists();
     repConfigModeActive = !repConfigModeActive;
     if (!repConfigModeActive) {
         activeRepDragBox = null;
     }
+    ensureReportDateBoxExists();
+
     const boxes = ['repDragBoxPatient', 'repDragBoxDate', 'repDragBoxTitle', 'repDragBoxTo', 'repDragBoxDetails'];
     boxes.forEach(id => {
         const el = document.getElementById(id);
@@ -3240,7 +3301,8 @@ function toggleRepConfigMode() {
 }
 
 function changeRepBoxFontSize(boxKey, delta) {
-    repFontSizes[boxKey] = Math.max(10, Math.min(30, (repFontSizes[boxKey] || 15) + delta));
+    const appFont = getAppArabicFontFamily();
+    repFontSizes[boxKey] = Math.max(10, Math.min(34, (repFontSizes[boxKey] || 15) + delta));
     let targetId = '';
     if (boxKey === 'patient') targetId = 'repPatientText';
     else if (boxKey === 'date') targetId = 'repDateText';
@@ -3253,7 +3315,7 @@ function changeRepBoxFontSize(boxKey, delta) {
         el.style.fontSize = repFontSizes[boxKey] + 'px';
         el.style.whiteSpace = 'pre-wrap';
         el.style.wordBreak = 'break-word';
-        el.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
+        el.style.setProperty('font-family', appFont, 'important');
         el.style.lineHeight = '1.55';
     }
 }
