@@ -1,10 +1,139 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.83 - Founder Central Control & Attachment Delete)
+// Clinic Master System - Complete, Unified & Updated Script (v17.84 - Compact Single-Screen Medical History)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
 window.targetNodeUidToDelete = window.targetNodeUidToDelete || null;
 window.targetNodeEmailToDelete = window.targetNodeEmailToDelete || null;
+
+function applyCompactMedicalHistoryLayout() {
+    const styleId = 'compact-med-history-style';
+    let styleEl = document.getElementById(styleId);
+    if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = styleId;
+        document.head.appendChild(styleEl);
+    }
+
+    styleEl.textContent = `
+        #medHistoryModal {
+            padding: 10px !important;
+            overflow-y: auto !important;
+        }
+        #medHistoryModal > div,
+        #medHistoryModal .modal-content,
+        #medHistoryModal .modal-box {
+            width: 96% !important;
+            max-width: 960px !important;
+            max-height: 92vh !important;
+            overflow-y: auto !important;
+            padding: 14px 18px !important;
+            border-radius: 14px !important;
+            box-sizing: border-box !important;
+        }
+        #medHistoryModal h2,
+        #medHistoryModal h3 {
+            margin-top: 0 !important;
+            margin-bottom: 10px !important;
+            font-size: 1.05rem !important;
+        }
+        #medHistoryModal .mh-conditions-grid,
+        #medHistoryModal .conditions-grid {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+            gap: 6px 12px !important;
+            margin-bottom: 10px !important;
+            padding: 8px 10px !important;
+            background: #f8fafc !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 10px !important;
+        }
+        #medHistoryModal .mh-fields-grid {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 8px 12px !important;
+            align-items: start !important;
+        }
+        @media (max-width: 768px) {
+            #medHistoryModal .mh-fields-grid {
+                grid-template-columns: 1fr !important;
+            }
+        }
+        #medHistoryModal .field-box,
+        #medHistoryModal .input-group,
+        #medHistoryModal [class*="mh-"] {
+            margin-bottom: 0 !important;
+        }
+        #medHistoryModal label {
+            font-size: 0.78rem !important;
+            font-weight: 700 !important;
+            margin-bottom: 3px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 5px !important;
+        }
+        #medHistoryModal input[type="text"],
+        #medHistoryModal input[type="number"],
+        #medHistoryModal select,
+        #medHistoryModal textarea {
+            min-height: 34px !important;
+            height: auto !important;
+            rows: 1 !important;
+            padding: 5px 9px !important;
+            font-size: 0.82rem !important;
+            line-height: 1.35 !important;
+            border-radius: 8px !important;
+            box-sizing: border-box !important;
+        }
+        #medHistoryModal textarea {
+            min-height: 36px !important;
+            max-height: 68px !important;
+            resize: vertical !important;
+        }
+    `;
+
+    const modal = document.getElementById('medHistoryModal');
+    if (!modal) return;
+
+    const innerBox = modal.querySelector('.modal-content, .modal-box') || modal.firstElementChild;
+    if (!innerBox) return;
+
+    const fieldIds = [
+        'mh-prev-admission',
+        'mh-past-surgery',
+        'mh-family-history',
+        'mh-drug-allergy',
+        'mh-chronic-drugs',
+        'mh-smoking',
+        'mh-alcohol',
+        'mh-notes'
+    ];
+
+    const fieldWrappers = [];
+    fieldIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.tagName === 'TEXTAREA') {
+            el.rows = 1;
+            el.style.height = '36px';
+        }
+        const wrapper = el.closest('.field-box, .input-wrapper, .form-group') || el.parentElement;
+        if (wrapper && !fieldWrappers.includes(wrapper) && wrapper !== innerBox) {
+            fieldWrappers.push(wrapper);
+        }
+    });
+
+    if (fieldWrappers.length >= 2) {
+        let grid = innerBox.querySelector('.mh-fields-grid');
+        if (!grid) {
+            grid = document.createElement('div');
+            grid.className = 'mh-fields-grid';
+            const firstWrapper = fieldWrappers[0];
+            firstWrapper.parentNode.insertBefore(grid, firstWrapper);
+            fieldWrappers.forEach(w => grid.appendChild(w));
+        }
+    }
+}
 
 window.addEventListener('online', updateOnlineStatus);
 window.addEventListener('offline', updateOnlineStatus);
@@ -239,6 +368,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (pDateEl) pDateEl.value = getTodayFormatted();
     applyLanguage();
     applyDarkModeState();
+    applyCompactMedicalHistoryLayout();
 
     if (!navigator.onLine) {
         const bar = document.getElementById('networkStatusBar');
@@ -1072,7 +1202,7 @@ function openBackupManager() {
 function exportJsonBackup() {
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.83",
+        version: "17.84",
         patients: patients,
         trashBin: trashBin,
         medicalDict: medicalDict,
@@ -2250,6 +2380,8 @@ function openMedHistoryModal(visitId) {
     document.getElementById('mh-smoking').value = mh.smoking || 'Non-smoker';
     document.getElementById('mh-alcohol').value = mh.alcohol || 'Non-drinker';
     document.getElementById('mh-notes').value = mh.notes || '';
+
+    applyCompactMedicalHistoryLayout();
 
     const modal = document.getElementById('medHistoryModal');
     if (modal) modal.style.display = 'flex';
