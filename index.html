@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Clinic Master System - Cloud Ultimate Edition v17.92</title>
+    <title>Clinic Master System - Cloud Ultimate Edition v17.81</title>
     
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
@@ -146,78 +146,25 @@
             object-fit: fill !important;
             pointer-events: none !important;
         }
-
-        /* شفافية كاملة 100% للبوكسات والنصوص الداخلية لتجنب تغطية أي بوكس آخر */
-        .draggable-box,
-        .draggable-box > div:not(.box-font-controls),
-        .rx-patient-details-text,
-        .rx-date-text,
-        .rx-vitals-text,
-        .rx-treatment-text,
-        #repPatientText,
-        #repTitleText,
-        #repToText,
-        #repDetailsText {
-            background: transparent !important;
-            background-color: transparent !important;
-            box-shadow: none !important;
-        }
         
         .draggable-box {
             touch-action: none !important;
             cursor: move !important;
             position: absolute !important;
+            background: transparent !important;
             border: none !important;
-            padding: 4px !important;
+            padding: 4px;
+            box-shadow: none !important;
             font-family: 'GizaFont', sans-serif !important;
             direction: rtl;
             text-align: right;
         }
-        .draggable-box.config-mode {
-            background: rgba(255, 255, 255, 0.92) !important;
-            background-color: rgba(255, 255, 255, 0.92) !important;
+        .config-mode.draggable-box {
+            background: rgba(255, 255, 255, 0.95) !important;
             border: 1px dashed #0d9488 !important;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1) !important;
             padding: 8px !important;
             border-radius: 6px;
-        }
-
-        #repDragBoxPatient {
-            direction: ltr !important;
-            text-align: left !important;
-            width: fit-content !important;
-            max-width: 480px !important;
-        }
-        #repPatientText {
-            direction: ltr !important;
-            unicode-bidi: isolate !important;
-            text-align: left !important;
-            white-space: nowrap !important;
-            display: inline-flex !important;
-            align-items: center !important;
-            gap: 6px !important;
-        }
-        #repPatientText .ltr-seg {
-            direction: ltr !important;
-            unicode-bidi: isolate !important;
-        }
-        #repPatientText .ar-name-seg {
-            direction: rtl !important;
-            unicode-bidi: isolate !important;
-        }
-
-        #medicalReportModal .draggable-box:not(#repDragBoxPatient) {
-            width: fit-content !important;
-            max-width: 480px !important;
-            border: none !important;
-            padding: 4px !important;
-        }
-        #medicalReportModal .draggable-box.config-mode:not(#repDragBoxPatient) {
-            background: rgba(255, 255, 255, 0.92) !important;
-            background-color: rgba(255, 255, 255, 0.92) !important;
-            border: 1px dashed #0d9488 !important;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
-            padding: 8px !important;
         }
         
         .box-font-controls {
@@ -356,30 +303,14 @@
                 print-color-adjust: exact !important;
             }
 
-            .draggable-box,
-            .draggable-box > div:not(.box-font-controls),
-            .rx-patient-details-text,
-            .rx-date-text,
-            .rx-vitals-text,
-            .rx-treatment-text,
-            #repPatientText,
-            #repTitleText,
-            #repToText,
-            #repDetailsText {
+            .draggable-box {
                 position: absolute !important;
                 z-index: 10 !important;
                 visibility: visible !important;
                 background: transparent !important;
-                background-color: transparent !important;
                 border: none !important;
                 box-shadow: none !important;
                 padding: 4px !important;
-            }
-
-            #repDragBoxPatient {
-                direction: ltr !important;
-                text-align: left !important;
-                width: fit-content !important;
             }
 
             .box-font-controls, 
@@ -400,7 +331,7 @@
 
     <div id="authScreen" class="auth-screen">
         <div style="position: absolute; top: 15px; right: 15px;">
-            <button type="button" onclick="toggleLanguage()" id="authLangBtn" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; color: #0f172a;">عربي / EN</button>
+            <button onclick="toggleLanguage()" id="authLangBtn" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; color: #0f172a;">عربي / EN</button>
         </div>
         <div class="activ-icon"><i class="fa-solid fa-user-doctor"></i></div>
         <div class="activ-title" id="authTitle">User Login</div>
@@ -442,24 +373,24 @@
             <span class="field-label" id="lblActivCode">Activation / Subscription Code</span>
             <div class="input-wrapper"><input type="text" id="activationInput" placeholder="Enter code..." style="text-align: center; letter-spacing: 2px; text-transform: uppercase;"></div>
         </div>
-        <button type="button" class="btn-main" style="max-width: 400px;" onclick="verifyActivationCode()" id="btnActivate">Activate System</button>
-        <button type="button" class="btn-main" style="max-width: 400px; background: #64748b; margin-top: 8px;" onclick="cancelRenewal()">رجوع</button>
+        <button class="btn-main" style="max-width: 400px;" onclick="verifyActivationCode()" id="btnActivate">Activate System</button>
+        <button class="btn-main" style="max-width: 400px; background: #64748b; margin-top: 8px;" onclick="cancelRenewal()">رجوع</button>
     </div>
 
     <div id="appContainer" style="display: none; flex: 1; flex-direction: column; overflow: hidden;">
         <div class="header" style="position: relative;">
             
             <div id="topNavButtons">
-                <button type="button" id="backBtn" onclick="goBackScreen()">
+                <button id="backBtn" onclick="goBackScreen()">
                     <i class="fa-solid fa-arrow-left"></i> <span id="txtBack">Back</span>
                 </button>
-                <button type="button" id="mainMenuBtn" onclick="showMainMenu()">
+                <button id="mainMenuBtn" onclick="showMainMenu()">
                     <i class="fa-solid fa-house"></i> القائمة
                 </button>
             </div>
 
             <div class="menu-dropdown-container">
-                <button type="button" class="hamburger-btn" onclick="toggleDropdownMenu(event)" title="Menu">
+                <button class="hamburger-btn" onclick="toggleDropdownMenu(event)" title="Menu">
                     <i class="fa-solid fa-bars"></i>
                 </button>
                 <div id="headerDropdownMenu" class="dropdown-menu">
@@ -469,7 +400,7 @@
                     <div class="dropdown-item" onclick="toggleDarkMode()">
                         <i class="fa-solid fa-moon" style="color: #6366f1;" id="darkModeIcon"></i> <span id="dropDarkModeText">وضع الظلام الطبي</span>
                     </div>
-                    <div class="dropdown-item" onclick="showSupportContactModal()">
+                    <div class="dropdown-item" onclick="openSupportModal()">
                         <i class="fa-solid fa-headset" style="color: #0284c7;"></i> <span id="dropSupportText">Technical Support</span>
                     </div>
                     <div class="dropdown-item danger" onclick="logoutUser()">
@@ -491,15 +422,15 @@
                         <h4 id="subBannerTitle"><i class="fa-solid fa-clock"></i> Active Subscription</h4>
                         <p id="subBannerText">Loading remaining days...</p>
                     </div>
-                    <button type="button" onclick="openActivationScreenForRenewal()" id="btnRenew" style="background:#0d9488; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.75rem; font-weight:700; cursor:pointer; white-space:nowrap;">تجديد بالكود</button>
+                    <button onclick="openActivationScreenForRenewal()" id="btnRenew" style="background:#0d9488; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.75rem; font-weight:700; cursor:pointer; white-space:nowrap;">تجديد بالكود</button>
                 </div>
 
                 <div class="founder-panel" id="founderControlPanel" style="display: none;">
                     <span style="font-size: 0.8rem; font-weight: 700; color: #0d9488;" id="founderPanelTitle">🔑 Code Generator (Founder):</span>
                     <div style="display: flex; gap: 6px; margin: 6px 0;">
-                        <button type="button" onclick="generateNewKey('TRIAL')" style="flex:1; background:#0d9488; color:#fff; border:none; border-radius:6px; padding:6px; font-size:0.72rem; font-weight:700; cursor:pointer;">14d Trial</button>
-                        <button type="button" onclick="generateNewKey('EXT')" style="flex:1; background:#d97706; color:#fff; border:none; border-radius:6px; padding:6px; font-size:0.72rem; font-weight:700; cursor:pointer;">7d Extension</button>
-                        <button type="button" onclick="generateNewKey('ANNUAL')" style="flex:1; background:#4f46e5; color:#fff; border:none; border-radius:6px; padding:6px; font-size:0.72rem; font-weight:700; cursor:pointer;">1y Annual</button>
+                        <button onclick="generateNewKey('TRIAL')" style="flex:1; background:#0d9488; color:#fff; border:none; border-radius:6px; padding:6px; font-size:0.72rem; font-weight:700; cursor:pointer;">14d Trial</button>
+                        <button onclick="generateNewKey('EXT')" style="flex:1; background:#d97706; color:#fff; border:none; border-radius:6px; padding:6px; font-size:0.72rem; font-weight:700; cursor:pointer;">7d Extension</button>
+                        <button onclick="generateNewKey('ANNUAL')" style="flex:1; background:#4f46e5; color:#fff; border:none; border-radius:6px; padding:6px; font-size:0.72rem; font-weight:700; cursor:pointer;">1y Annual</button>
                     </div>
                     <div class="founder-code-display" id="dynamicFounderCode">Click buttons above to generate key</div>
                     <span style="font-size: 0.7rem; color: #64748b;" id="keyTypeHint">Select type to create valid code.</span>
@@ -650,7 +581,7 @@
                         <label class="checkbox-item"><input type="checkbox" id="mod_cardio"> <span><b>القلبية والتداخلية (Cardiology):</b> (تخطيط القلب ECG, أصوات القلب, فحص الإجهاد)</span></label>
                     </div>
 
-                    <button type="button" class="btn-main" onclick="saveSpecialtiesDashboardConfig()" style="background: #6366f1;">
+                    <button class="btn-main" onclick="saveSpecialtiesDashboardConfig()" style="background: #6366f1;">
                         <i class="fa-solid fa-floppy-disk"></i> حفظ إعدادات الاختصاصات والحقول
                     </button>
                 </div>
@@ -675,10 +606,10 @@
                     </div>
 
                     <div style="display: flex; gap: 8px; margin-bottom: 14px;">
-                        <button type="button" class="btn-main" onclick="saveSecretaryAccount()" id="btnSaveSec" style="flex: 1; background: #0d9488; padding: 10px; font-size: 0.85rem;">
+                        <button class="btn-main" onclick="saveSecretaryAccount()" id="btnSaveSec" style="flex: 1; background: #0d9488; padding: 10px; font-size: 0.85rem;">
                             <i class="fa-solid fa-user-plus"></i> Save Secretary Account
                         </button>
-                        <button type="button" class="btn-danger" onclick="deleteSecretaryAccount()" id="btnDelSec" style="flex: 1; margin-top: 0; padding: 10px; font-size: 0.85rem;">
+                        <button class="btn-danger" onclick="deleteSecretaryAccount()" id="btnDelSec" style="flex: 1; margin-top: 0; padding: 10px; font-size: 0.85rem;">
                             <i class="fa-solid fa-trash"></i> Delete Account
                         </button>
                     </div>
@@ -698,7 +629,7 @@
                         <label class="checkbox-item"><input type="checkbox" id="perm_settings" disabled> <span id="pSettings">🔴 Account Settings (Doctor Only)</span></label>
                     </div>
 
-                    <button type="button" class="btn-main" onclick="saveSecretaryPermissions()" id="btnSavePerms" style="background: #d946ef;">
+                    <button class="btn-main" onclick="saveSecretaryPermissions()" id="btnSavePerms" style="background: #d946ef;">
                         <i class="fa-solid fa-floppy-disk"></i> Save Permissions
                     </button>
                 </div>
@@ -713,7 +644,7 @@
                         Export your full database backup or upload a backup file (`.json` or `.txt`) directly to restore all data instantly!
                     </p>
 
-                    <button type="button" class="btn-main" onclick="exportJsonBackup()" id="btnExport" style="background: #4f46e5; margin-bottom: 16px;">
+                    <button class="btn-main" onclick="exportJsonBackup()" id="btnExport" style="background: #4f46e5; margin-bottom: 16px;">
                         <i class="fa-solid fa-download"></i> Export Backup File
                     </button>
 
@@ -747,7 +678,7 @@
                         <span class="field-label" id="lblConfirmPass">Current Password (To Confirm Email Change)</span>
                         <div class="input-wrapper"><input type="password" id="confirmEmailPass" placeholder="••••••••"></div>
                     </div>
-                    <button type="button" class="btn-main" onclick="updateAccountEmail()" id="btnUpdateEmail" style="margin-bottom: 16px; background:#0284c7;">
+                    <button class="btn-main" onclick="updateAccountEmail()" id="btnUpdateEmail" style="margin-bottom: 16px; background:#0284c7;">
                         <i class="fa-solid fa-envelope"></i> Update Email Address
                     </button>
 
@@ -757,7 +688,7 @@
                         <span class="field-label" id="lblNewPass">New Password</span>
                         <div class="input-wrapper"><input type="password" id="newAccountPassword" placeholder="••••••••"></div>
                     </div>
-                    <button type="button" class="btn-main" onclick="updateAccountPassword()" id="btnUpdatePass" style="margin-bottom: 16px;">
+                    <button class="btn-main" onclick="updateAccountPassword()" id="btnUpdatePass" style="margin-bottom: 16px;">
                         <i class="fa-solid fa-key"></i> Change Password
                     </button>
 
@@ -765,7 +696,7 @@
 
                     <div style="text-align: center;">
                         <p style="font-size:0.8rem; color:#64748b; margin-bottom:10px;" id="txtForgotReset">Forgot password and want to reset via email?</p>
-                        <button type="button" class="btn-main" onclick="sendPasswordResetEmailFromSettings()" id="btnSendReset" style="background: #d97706;">
+                        <button class="btn-main" onclick="sendPasswordResetEmailFromSettings()" id="btnSendReset" style="background: #d97706;">
                             <i class="fa-solid fa-paper-plane"></i> Send Password Reset Link
                         </button>
                     </div>
@@ -912,7 +843,7 @@
                         </div>
                     </div>
 
-                    <button type="button" class="btn-main" onclick="saveRxTemplateImage()" id="btnSaveRxImg" style="margin-top: 10px;">
+                    <button class="btn-main" onclick="saveRxTemplateImage()" id="btnSaveRxImg" style="margin-top: 10px;">
                         <i class="fa-solid fa-cloud-arrow-up"></i> Save Compressed RX Image
                     </button>
                 </div>
@@ -1017,7 +948,7 @@
             </div>
         </div>
 
-        <div class="footer" id="footerText">Clinic Master Network v17.92</div>
+        <div class="footer" id="footerText">Clinic Master Network v17.81</div>
     </div>
 </div>
 
@@ -1026,7 +957,7 @@
     <div class="modal-body" style="max-width: 450px; text-align: left; direction: ltr; background: #ffffff; border-radius: 14px; padding: 20px;">
         <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <h3 style="margin:0; color:#0f172a;"><i class="fa-solid fa-pen-to-square" style="color:#0d9488;"></i> تعديل بيانات المريض</h3>
-            <button type="button" class="modal-close" onclick="closeEditPatientModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
+            <button class="modal-close" onclick="closeEditPatientModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         
         <div class="field-box" style="margin-bottom: 10px;">
@@ -1091,7 +1022,7 @@
     <div class="modal-body" style="max-width: 500px; text-align: left; direction: ltr; background: #ffffff; border-radius: 14px; padding: 20px; max-height: 90vh; overflow-y: auto;">
         <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <h3 style="margin:0; color:#0f172a;"><i class="fa-solid fa-notes-medical" style="color:#0d9488;"></i> التاريخ المرضي والأمراض المزمنة</h3>
-            <button type="button" class="modal-close" onclick="closeMedHistoryModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
+            <button class="modal-close" onclick="closeMedHistoryModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
 
         <div style="margin-bottom: 12px; font-weight: 700; font-size: 0.85rem; color: #0f766e;">الأمراض المزمنة الشائعة:</div>
@@ -1166,7 +1097,7 @@
     <div class="modal-body" style="max-width: 400px; text-align: left; direction: ltr; background: #ffffff; border-radius: 14px; padding: 20px;">
         <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <h3 style="margin:0; color:#0f172a;"><i class="fa-solid fa-calculator" style="color:#0284c7;"></i> حساب مؤشر كتلة الجسم (BMI)</h3>
-            <button type="button" class="modal-close" onclick="closeBmiModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
+            <button class="modal-close" onclick="closeBmiModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="field-box" style="margin-bottom: 10px;">
             <span class="field-label">الوزن (kg)</span>
@@ -1190,7 +1121,7 @@
     <div class="modal-body" style="max-width: 580px; text-align: left; direction: ltr; background: #f8fafc; border-radius: 14px; padding: 15px;">
         <div class="modal-header" style="direction: ltr; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
             <h3 style="font-family: 'El Messiri', serif; margin:0; color:#0f172a;"><i class="fa-solid fa-file-prescription" style="color:#0d9488;"></i> Print RX Prescription</h3>
-            <button type="button" class="modal-close" onclick="closeRxModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
+            <button class="modal-close" onclick="closeRxModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -1253,7 +1184,7 @@
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
-            <button type="button" id="rxSaveLayoutBtn" class="btn-main" onclick="saveRxLayoutPositions()" style="display: none; background: #0284c7;">
+            <button id="rxSaveLayoutBtn" class="btn-main" onclick="saveRxLayoutPositions()" style="display: none; background: #0284c7;">
                 <i class="fa-solid fa-floppy-disk"></i> حفظ مواقع الأجزاء والترتيب الثابت
             </button>
             <button type="button" class="btn-main" onclick="printPrescriptionDirectly()" style="font-family: 'El Messiri', sans-serif; background: #16a34a; width: 100%;">
@@ -1271,7 +1202,7 @@
     <div class="modal-body" style="max-width: 580px; text-align: left; direction: ltr; background: #f8fafc; border-radius: 14px; padding: 15px;">
         <div class="modal-header" style="direction: ltr; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
             <h3 style="font-family: 'El Messiri', serif; margin:0; color:#0f172a;"><i class="fa-solid fa-file-medical" style="color:#0d9488;"></i> معاينة وطباعة التقرير الطبي</h3>
-            <button type="button" class="modal-close" onclick="closeMedicalReportModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
+            <button class="modal-close" onclick="closeMedicalReportModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -1286,25 +1217,53 @@
         <div id="repCanvasContainer" class="rx-canvas-container" style="background:#fff; position:relative; width:540px; height:765px; margin:0 auto; overflow:hidden;">
             <img id="repBgImg" class="rx-bg-img" src="" alt="RX Template" style="display: none; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain; pointer-events:none;">
             
-            <div id="repDragBoxPatient" class="draggable-box" style="top: 140px; left: 30px;">
-                <div id="repPatientText" style="font-size: 14px; font-weight: bold; color: #b91c1c;"></div>
+            <div id="repDragBoxPatient" class="draggable-box" style="top: 140px; left: 30px; background: transparent;">
+                <div class="box-font-controls">
+                    <span>خط المريض:</span>
+                    <div style="display:flex; gap:3px;">
+                        <button type="button" onclick="changeRepBoxFontSize('patient', -1)">-</button>
+                        <button type="button" onclick="changeRepBoxFontSize('patient', 1)">+</button>
+                    </div>
+                </div>
+                <div id="repPatientText" style="font-size: 14px; font-weight: bold; color: #b91c1c; direction: rtl; text-align: right;"></div>
             </div>
 
-            <div id="repDragBoxTitle" class="draggable-box" style="top: 200px; left: 30px;">
+            <div id="repDragBoxTitle" class="draggable-box" style="top: 200px; left: 30px; width: 480px; background: rgba(255,255,255,0.95); border: 1px solid #e2e8f0; padding: 6px; border-radius: 6px;">
+                <div class="box-font-controls" style="direction: rtl;">
+                    <span>خط العنوان:</span>
+                    <div style="display:flex; gap:3px;">
+                        <button type="button" onclick="changeRepBoxFontSize('title', -1)">-</button>
+                        <button type="button" onclick="changeRepBoxFontSize('title', 1)">+</button>
+                    </div>
+                </div>
                 <div id="repTitleText" style="font-size: 16px; font-weight: 800; color: #0f172a; direction: rtl; text-align: right; font-family: 'GizaFont', sans-serif;"></div>
             </div>
 
-            <div id="repDragBoxTo" class="draggable-box" style="top: 260px; left: 30px;">
+            <div id="repDragBoxTo" class="draggable-box" style="top: 260px; left: 30px; width: 480px; background: rgba(255,255,255,0.95); border: 1px solid #e2e8f0; padding: 6px; border-radius: 6px;">
+                <div class="box-font-controls" style="direction: rtl;">
+                    <span>خط الجهة الموجهة:</span>
+                    <div style="display:flex; gap:3px;">
+                        <button type="button" onclick="changeRepBoxFontSize('to', -1)">-</button>
+                        <button type="button" onclick="changeRepBoxFontSize('to', 1)">+</button>
+                    </div>
+                </div>
                 <div id="repToText" style="font-size: 15px; font-weight: 700; color: #0284c7; direction: rtl; text-align: right; font-family: 'GizaFont', sans-serif;"></div>
             </div>
 
-            <div id="repDragBoxDetails" class="draggable-box" style="top: 340px; left: 30px;">
+            <div id="repDragBoxDetails" class="draggable-box" style="top: 340px; left: 30px; width: 480px; background: rgba(255,255,255,0.95); border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px;">
+                <div class="box-font-controls" style="direction: rtl;">
+                    <span>خط التفاصيل:</span>
+                    <div style="display:flex; gap:3px;">
+                        <button type="button" onclick="changeRepBoxFontSize('details', -1)">-</button>
+                        <button type="button" onclick="changeRepBoxFontSize('details', 1)">+</button>
+                    </div>
+                </div>
                 <div id="repDetailsText" style="font-size: 15px; color: #1e293b; white-space: pre-wrap; line-height: 1.8; direction: rtl; text-align: right; font-family: 'GizaFont', sans-serif;"></div>
             </div>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
-            <button type="button" id="repSaveLayoutBtn" class="btn-main" onclick="saveRepLayoutPositions()" style="display: none; background: #0284c7; align-items: center; justify-content: center; gap: 6px;">
+            <button id="repSaveLayoutBtn" class="btn-main" onclick="saveRepLayoutPositions()" style="display: flex; background: #0284c7; align-items: center; justify-content: center; gap: 6px;">
                 <i class="fa-solid fa-floppy-disk"></i> حفظ مواقع التقرير والترتيب الثابت
             </button>
             <button type="button" class="btn-main" onclick="printMedicalReportDirectly()" style="font-family: 'El Messiri', sans-serif; background: #16a34a; width: 100%;">
@@ -1329,11 +1288,25 @@
 </div>
 
 <script src="config.js"></script>
+<script src="clinic-functions.js?v=17.81"></script>
 <script src="print-core.js"></script>
-<script src="clinic-functions.js?v=17.92"></script>
 
 <script>
-    window.showSupportContactModal = function() {
+    if (typeof window.handleAuthSubmit !== 'function') {
+        window.handleAuthSubmit = function(event) {
+            if (event) event.preventDefault();
+            console.warn("جاري تحميل الوظائف البرمجية...");
+        };
+    }
+
+    window.toggleLanguage = function() {
+        let lang = localStorage.getItem('clinic_lang') || 'en';
+        lang = (lang === 'ar') ? 'en' : 'ar';
+        localStorage.setItem('clinic_lang', lang);
+        location.reload();
+    };
+
+    window.openSupportModal = function() {
         const whatsappPhone = "9647739114548";
         const telegramUsername = "AAAAMQ";
         const customMessage = encodeURIComponent("السلام عليكم ورحمة الله مصطفى قيس هل يمكن التواصل معك بخصوص تطبيق عيادتي");
@@ -1358,7 +1331,7 @@
                     <i class="fa-brands fa-telegram" style="font-size:1.2rem;"></i> مراسلة عبر التليجرام
                 </a>
                 
-                <button type="button" onclick="closeSupportModal()" style="background:#64748b; color:white; border:none; border-radius:8px; padding:6px 16px; font-size:0.8rem; cursor:pointer; font-weight:700;">إغلاق</button>
+                <button onclick="document.getElementById('supportCustomModal').remove()" style="background:#64748b; color:white; border:none; border-radius:8px; padding:6px 16px; font-size:0.8rem; cursor:pointer; font-weight:700;">إغلاق</button>
             </div>
         `;
         document.body.appendChild(modalDiv);
@@ -1386,87 +1359,264 @@
         const menu = document.getElementById('headerDropdownMenu');
         if (menu) menu.style.display = 'none';
     });
+</script>
 
-    function viewAttachment(fileUrl, fileType) {
-        if (!fileUrl) {
-            alert("⚠️ عذراً، رابط الملف غير متوفر أو تالف.");
+<script>
+let isDesktopRepConfigMode = false;
+const REP_KEYS = ['doctor_rep_layout_desktop', 'clinic_rep_custom_layout', 'clinic_rep_layout_v1'];
+
+function toggleRepConfigMode() {
+    isDesktopRepConfigMode = !isDesktopRepConfigMode;
+    document.querySelectorAll('#medicalReportModal .draggable-box').forEach(box => {
+        if (isDesktopRepConfigMode) box.classList.add('config-mode');
+        else box.classList.remove('config-mode');
+    });
+    const hint = document.getElementById('repModeHint');
+    const saveBtn = document.getElementById('repSaveLayoutBtn');
+    if (isDesktopRepConfigMode) {
+        if (hint) hint.innerText = 'Desktop Report Config Mode Active (اسحب العناصر لتعديل أماكنها)';
+        if (saveBtn) saveBtn.style.display = 'block';
+    } else {
+        if (hint) hint.innerText = 'تقرير طبي مستقل';
+        if (saveBtn) saveBtn.style.display = 'none';
+    }
+}
+
+function changeRepBoxFontSize(boxType, delta) {
+    const map = { patient: 'repPatientText', title: 'repTitleText', to: 'repToText', details: 'repDetailsText' };
+    const el = document.getElementById(map[boxType]);
+    if (!el) return;
+    const currentSize = parseFloat(window.getComputedStyle(el).fontSize);
+    el.style.fontSize = (currentSize + delta) + 'px';
+}
+
+function saveRepLayoutPositions() {
+    isDesktopRepConfigMode = false;
+    document.querySelectorAll('#medicalReportModal .draggable-box').forEach(b => b.classList.remove('config-mode'));
+    
+    const container = document.getElementById('repCanvasContainer');
+    const cWidth = container ? container.clientWidth : 1;
+    const cHeight = container ? container.clientHeight : 1;
+
+    const repLayoutData = {};
+    document.querySelectorAll('#medicalReportModal .draggable-box').forEach(box => {
+        repLayoutData[box.id] = {
+            top: (box.offsetTop / cHeight) * 100 + '%',
+            left: (box.offsetLeft / cWidth) * 100 + '%',
+            width: (box.offsetWidth / cWidth) * 100 + '%',
+            fontSize: window.getComputedStyle(box.querySelector('div:last-child') || box).fontSize
+        };
+    });
+
+    const jsonStr = JSON.stringify(repLayoutData);
+    REP_KEYS.forEach(key => localStorage.setItem(key, jsonStr));
+    alert('✨ تم حفظ إعدادات أماكن وخطوط التقرير الطبي بنجاح وثبيتها نهائياً!');
+}
+
+function loadSavedRepLayoutPositions() {
+    let saved = null;
+    for (const key of REP_KEYS) {
+        saved = localStorage.getItem(key);
+        if (saved) break;
+    }
+    if (!saved) return;
+    
+    try {
+        const data = JSON.parse(saved);
+        for (const boxId in data) {
+            const box = document.getElementById(boxId);
+            if (box && data[boxId]) {
+                if (data[boxId].top) box.style.top = data[boxId].top;
+                if (data[boxId].left) box.style.left = data[boxId].left;
+                if (data[boxId].width) box.style.width = data[boxId].width;
+                if (data[boxId].fontSize) {
+                    const innerDiv = box.querySelector('div:last-child');
+                    if (innerDiv) innerDiv.style.fontSize = data[boxId].fontSize;
+                }
+            }
+        }
+    } catch (e) {
+        console.error("Error loading layout:", e);
+    }
+}
+
+const oldOpenRep = window.openMedicalReportModal;
+if (typeof oldOpenRep === 'function') {
+    window.openMedicalReportModal = function(visitId) {
+        oldOpenRep(visitId);
+        setTimeout(loadSavedRepLayoutPositions, 50);
+        setTimeout(loadSavedRepLayoutPositions, 200);
+        setTimeout(loadSavedRepLayoutPositions, 500);
+    };
+}
+
+function viewAttachment(fileUrl, fileType) {
+    if (!fileUrl) {
+        alert("⚠️ عذراً، رابط الملف غير متوفر أو تالف.");
+        return;
+    }
+
+    if ((fileType && fileType.includes('image')) || fileUrl.startsWith('data:image') || fileUrl.match(/\.(jpeg|jpg|png|gif|webp)$/i)) {
+        let existingModal = document.getElementById('viewAttachmentModal');
+        if (existingModal) existingModal.remove();
+
+        const modalDiv = document.createElement('div');
+        modalDiv.id = 'viewAttachmentModal';
+        modalDiv.style.cssText = "position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); display:flex; align-items:center; justify-content:center; z-index:99999;";
+        
+        modalDiv.innerHTML = `
+            <div style="position:relative; max-width:92%; max-height:92%; text-align:center;">
+                <button onclick="document.getElementById('viewAttachmentModal').remove()" style="position:absolute; top:-45px; right:0; background:#ef4444; color:white; border:none; border-radius:50%; width:38px; height:38px; font-size:1.2rem; cursor:pointer; font-weight:bold; box-shadow:0 2px 8px rgba(0,0,0,0.3);"><i class="fa-solid fa-xmark"></i></button>
+                <img src="${fileUrl}" alt="Attachment View" style="max-width:100%; max-height:85vh; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.6);">
+            </div>
+        `;
+        document.body.appendChild(modalDiv);
+    } else {
+        window.open(fileUrl, '_blank');
+    }
+}
+
+window.previewAttachmentImage = function(url, type) { viewAttachment(url, type); };
+window.previewAttachmentByIndex = function(idx) { console.log("Index preview:", idx); };
+
+function promptDeleteAttachment(patientId, visitId, attachmentIndex) {
+    confirmDeleteAttachment(() => {
+        executeDeleteAttachment(patientId, visitId, attachmentIndex);
+    });
+}
+
+function confirmDeleteAttachment(callback) {
+    const modal = document.getElementById('confirmDeleteAttachmentModal');
+    const btn = document.getElementById('confirmDeleteAttachBtn');
+    if (!modal || !btn) return;
+    modal.style.display = 'flex';
+
+    const newBtn = btn.cloneNode(true);
+    btn.parentNode.replaceChild(newBtn, btn);
+
+    newBtn.addEventListener('click', () => {
+        closeConfirmDeleteAttachmentModal();
+        if (typeof callback === 'function') callback();
+    });
+}
+
+function closeConfirmDeleteAttachmentModal() {
+    const modal = document.getElementById('confirmDeleteAttachmentModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function executeDeleteAttachment(patientId, visitId, attachmentIndex) {
+    try {
+        let patients = JSON.parse(localStorage.getItem('clinic_patients') || '[]');
+        let patient = patients.find(p => p.id == patientId);
+        
+        if (!patient) {
+            alert("⚠️ لم يتم العثور على بيانات المريض.");
             return;
         }
 
-        if ((fileType && fileType.includes('image')) || fileUrl.startsWith('data:image') || fileUrl.match(/\.(jpeg|jpg|png|gif|webp)$/i)) {
-            let existingModal = document.getElementById('viewAttachmentModal');
-            if (existingModal) existingModal.remove();
+        let isDeleted = false;
 
-            const modalDiv = document.createElement('div');
-            modalDiv.id = 'viewAttachmentModal';
-            modalDiv.style.cssText = "position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); display:flex; align-items:center; justify-content:center; z-index:99999;";
+        if (visitId && patient.visits) {
+            let visit = patient.visits.find(v => v.id == visitId);
+            if (visit && visit.attachments && visit.attachments[attachmentIndex] !== undefined) {
+                visit.attachments.splice(attachmentIndex, 1);
+                isDeleted = true;
+            }
+        } else if (patient.attachments && patient.attachments[attachmentIndex] !== undefined) {
+            patient.attachments.splice(attachmentIndex, 1);
+            isDeleted = true;
+        }
+
+        if (isDeleted) {
+            localStorage.setItem('clinic_patients', JSON.stringify(patients));
             
-            modalDiv.innerHTML = `
-                <div style="position:relative; max-width:92%; max-height:92%; text-align:center;">
-                    <button type="button" onclick="document.getElementById('viewAttachmentModal').remove()" style="position:absolute; top:-45px; right:0; background:#ef4444; color:white; border:none; border-radius:50%; width:38px; height:38px; font-size:1.2rem; cursor:pointer; font-weight:bold; box-shadow:0 2px 8px rgba(0,0,0,0.3);"><i class="fa-solid fa-xmark"></i></button>
-                    <img src="${fileUrl}" alt="Attachment View" style="max-width:100%; max-height:85vh; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.6);">
-                </div>
-            `;
-            document.body.appendChild(modalDiv);
+            if (typeof openMedicalRecord === 'function') {
+                openMedicalRecord(patientId);
+            } else {
+                location.reload();
+            }
         } else {
-            window.open(fileUrl, '_blank');
+            alert("⚠️ تعذر العثور على المرفق المطلوب لحذفه.");
+        }
+    } catch (e) {
+        console.error("Error deleting attachment:", e);
+        alert("⚠️ حدث خطأ أثناء محاولة حذف المرفق.");
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadSavedRepLayoutPositions();
+    let activeBox = null, startX = 0, startY = 0, initialLeft = 0, initialTop = 0;
+    const container = document.getElementById('repCanvasContainer');
+
+    function startDrag(box, clientX, clientY) {
+        if (!isDesktopRepConfigMode) return;
+        activeBox = box;
+        startX = clientX;
+        startY = clientY;
+        if (container) {
+            initialLeft = (box.offsetLeft / container.clientWidth) * 100;
+            initialTop = (box.offsetTop / container.clientHeight) * 100;
         }
     }
 
-    function promptDeleteAttachment(patientId, visitId, attachmentIndex) {
-        confirmDeleteAttachment(() => {
-            executeDeleteAttachment(patientId, visitId, attachmentIndex);
-        });
+    function moveDrag(clientX, clientY) {
+        if (!activeBox || !container) return;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+        activeBox.style.left = (initialLeft + (dx / container.clientWidth) * 100) + '%';
+        activeBox.style.top = (initialTop + (dy / container.clientHeight) * 100) + '%';
     }
 
-    function confirmDeleteAttachment(callback) {
-        const modal = document.getElementById('confirmDeleteAttachmentModal');
-        const btn = document.getElementById('confirmDeleteAttachBtn');
-        if (!modal || !btn) return;
-        modal.style.display = 'flex';
-
-        const newBtn = btn.cloneNode(true);
-        btn.parentNode.replaceChild(newBtn, btn);
-
-        newBtn.addEventListener('click', () => {
-            closeConfirmDeleteAttachmentModal();
-            if (typeof callback === 'function') callback();
-        });
-    }
-
-    function closeConfirmDeleteAttachmentModal() {
-        const modal = document.getElementById('confirmDeleteAttachmentModal');
-        if (modal) modal.style.display = 'none';
-    }
-
-    function executeDeleteAttachment(patientId, visitId, attachmentIndex) {
-        try {
-            if (typeof patients === 'undefined' || !Array.isArray(patients)) return;
-            const targetPatId = patientId || currentPatientId;
-            const patient = patients.find(p => Number(p.id) === Number(targetPatId));
-            if (!patient || !Array.isArray(patient.visits)) {
-                alert("⚠️ لم يتم العثور على بيانات المريض.");
-                return;
-            }
-
-            const visit = patient.visits.find(v => Number(v.visitId) === Number(visitId));
-            if (!visit || !Array.isArray(visit.attachments) || visit.attachments[attachmentIndex] === undefined) {
-                alert("⚠️ تعذر العثور على المرفق المطلوب لحذفه.");
-                return;
-            }
-
-            visit.attachments.splice(attachmentIndex, 1);
-            if (typeof savePatientToCloudAndLocal === 'function') {
-                savePatientToCloudAndLocal(patient);
-            }
-            if (typeof renderVisits === 'function') {
-                renderVisits(patient.visits, false);
-            }
-        } catch (e) {
-            console.error("Error deleting attachment:", e);
-            alert("⚠️ حدث خطأ أثناء محاولة حذف المرفق.");
+    function endDrag() {
+        if (activeBox) {
+            const repLayoutData = {};
+            const cW = container ? container.clientWidth : 1;
+            const cH = container ? container.clientHeight : 1;
+            document.querySelectorAll('#medicalReportModal .draggable-box').forEach(box => {
+                repLayoutData[box.id] = {
+                    top: (box.offsetTop / cH) * 100 + '%',
+                    left: (box.offsetLeft / cW) * 100 + '%',
+                    width: (box.offsetWidth / cW) * 100 + '%',
+                    fontSize: window.getComputedStyle(box.querySelector('div:last-child') || box).fontSize
+                };
+            });
+            const jsonStr = JSON.stringify(repLayoutData);
+            REP_KEYS.forEach(key => localStorage.setItem(key, jsonStr));
         }
+        activeBox = null;
     }
+
+    document.querySelectorAll('#medicalReportModal .draggable-box').forEach(box => {
+        box.style.touchAction = 'none';
+
+        box.addEventListener('mousedown', e => {
+            if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+            startDrag(box, e.clientX, e.clientY);
+            e.stopPropagation();
+        });
+
+        box.addEventListener('touchstart', e => {
+            if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+            if (e.touches.length === 1) {
+                startDrag(box, e.touches[0].clientX, e.touches[0].clientY);
+                e.stopPropagation();
+            }
+        }, { passive: true });
+    });
+
+    document.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+    document.addEventListener('touchmove', e => {
+        if (activeBox && e.touches.length === 1) {
+            moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+            e.preventDefault();
+        }
+    }, { passive: false });
+
+    document.addEventListener('mouseup', endDrag);
+    document.addEventListener('touchend', endDrag);
+});
 </script>
 
 </body>
