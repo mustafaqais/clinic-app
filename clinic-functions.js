@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.82 - Founder Central Control)
+// Clinic Master System - Complete, Unified & Updated Script (v17.83 - Founder Central Control & Attachment Delete)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -718,7 +718,7 @@ async function handleAuthSubmit() {
                 
                 try {
                     let initialExpiry = new Date();
-                    initialExpiry.setDate(initialExpiry.getDate() + 14); // منح 14 يوم تجريبي افتراضي عند التسجيل الجديد
+                    initialExpiry.setDate(initialExpiry.getDate() + 14);
 
                     await db.collection('network_hierarchy').doc(currentUserId).set({
                         email: finalEmail.toLowerCase(),
@@ -1072,7 +1072,7 @@ function openBackupManager() {
 function exportJsonBackup() {
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.82",
+        version: "17.83",
         patients: patients,
         trashBin: trashBin,
         medicalDict: medicalDict,
@@ -1319,7 +1319,6 @@ function openNetworkHierarchy() {
             usersList.push(data);
         });
 
-        // ترتيب المشتركين تصاعدياً حسب الأيام المتقية (الأقل في المقدمة)
         usersList.sort((a, b) => a.calculatedDaysLeft - b.calculatedDaysLeft);
 
         container.innerHTML = '';
@@ -1395,7 +1394,6 @@ async function founderExtendSubscription(targetUid, daysToAdd) {
         const userData = docSnap.data();
         let baseDate = new Date();
 
-        // نظام تراكم الأيام الذكي عند التجديد من لوحة المؤسس
         if (userData.expiryDate) {
             let existingExpiryTime = new Date(userData.expiryDate).getTime();
             let nowTime = new Date().getTime();
@@ -2044,6 +2042,31 @@ function handleFileUpload(input, visitId) {
             reader.readAsDataURL(file);
         });
     }
+}
+
+function deleteAttachment(visitId, attachmentIndex) {
+    if (isSubscriptionExpired) {
+        alert('التطبيق في وضع القراءة فقط.');
+        return;
+    }
+
+    const patient = patients.find(p => Number(p.id) === Number(currentPatientId));
+    if (!patient) return;
+
+    const visit = patient.visits.find(v => Number(v.visitId) === Number(visitId));
+    if (!visit || !Array.isArray(visit.attachments)) return;
+
+    const att = visit.attachments[attachmentIndex];
+    if (!att) return;
+
+    const attName = att.name || ('مرفق رقم ' + (attachmentIndex + 1));
+    if (!confirm('⚠️ هل أنت متأكد من حذف المرفق (' + attName + ')؟')) {
+        return;
+    }
+
+    visit.attachments.splice(attachmentIndex, 1);
+    savePatientToCloudAndLocal(patient);
+    renderVisits(patient.visits, false);
 }
 
 function previewAttachmentByIndex(el) {
@@ -3562,7 +3585,6 @@ function renderVisits(visits, forceFullRender = true) {
             '</div>' +
             '<div id="repContainer_' + v.visitId + '" style="display: none; margin-top: 10px; border-top: 1px dashed #cbd5e1; padding-top: 10px;">' +
             
-            // 1. حقل عنوان التقرير (مع زر السيف المستقل)
             '<div class="field-box" style="margin-bottom: 8px;">' +
             '<span class="field-label">عنوان التقرير</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
@@ -3573,7 +3595,6 @@ function renderVisits(visits, forceFullRender = true) {
             '<button type="button" class="btn-live-save" id="btn-save-rep_title-' + v.visitId + '" onmousedown="saveLineToDict(event, \'rep_title\', ' + v.visitId + ')">Save</button>' +
             '</div></div></div>' +
 
-            // 2. حقل الجهة الموجه لها التقرير (مع زر السيف المستقل)
             '<div class="field-box" style="margin-bottom: 8px;">' +
             '<span class="field-label">الجهة الموجه لها التقرير</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
@@ -3584,7 +3605,6 @@ function renderVisits(visits, forceFullRender = true) {
             '<button type="button" class="btn-live-save" id="btn-save-rep_to-' + v.visitId + '" onmousedown="saveLineToDict(event, \'rep_to\', ' + v.visitId + ')">Save</button>' +
             '</div></div></div>' +
 
-            // 3. حقل تفاصيل التقرير والحالة السريرية (مع زر السيف المستقل)
             '<div class="field-box" style="margin-bottom: 10px;">' +
             '<span class="field-label">تفاصيل التقرير والحالة السريرية</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
@@ -3603,7 +3623,14 @@ function renderVisits(visits, forceFullRender = true) {
             '<div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;" id="attachments-container-' + v.visitId + '">' +
             (v.attachments || []).map((att, aIdx) => {
                 if (!att || !att.dataUrl || att.dataUrl.length < 50) {
-                    return '<div style="padding:6px 10px; background:#fef2f2; border:1px solid #fca5a5; border-radius:8px; font-size:0.7rem; color:#b91c1c;">⚠️ صورة تالفة</div>';
+                    return `
+                        <div style="display:flex; align-items:center; justify-content:space-between; padding:6px 10px; background:#fef2f2; border:1px solid #fca5a5; border-radius:8px; font-size:0.75rem; color:#b91c1c;">
+                            <span>⚠️ صورة تالفة</span>
+                            <button type="button" onclick="deleteAttachment(${v.visitId}, ${aIdx})" style="background:#fee2e2; color:#ef4444; border:none; border-radius:6px; padding:4px 10px; font-size:0.75rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;" title="حذف المرفق">
+                                <i class="fa-solid fa-trash"></i> حذف
+                            </button>
+                        </div>
+                    `;
                 }
                 return `
                     <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; gap:10px;">
@@ -3616,6 +3643,9 @@ function renderVisits(visits, forceFullRender = true) {
                         <div style="display:flex; gap:6px; flex-shrink:0;">
                             <button type="button" onclick="viewAttachment('${att.dataUrl}', 'image')" style="background:#0284c7; color:white; border:none; border-radius:6px; padding:6px 14px; font-size:0.75rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;" title="معاينة المرفق">
                                 <i class="fa-solid fa-eye"></i> معاينة
+                            </button>
+                            <button type="button" onclick="deleteAttachment(${v.visitId}, ${aIdx})" style="background:#fee2e2; color:#ef4444; border:none; border-radius:6px; padding:6px 12px; font-size:0.75rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;" title="حذف المرفق">
+                                <i class="fa-solid fa-trash"></i> حذف
                             </button>
                         </div>
                     </div>
