@@ -146,23 +146,38 @@
             object-fit: fill !important;
             pointer-events: none !important;
         }
+
+        /* شفافية كاملة 100% للبوكسات والنصوص الداخلية لتجنب تغطية أي بوكس آخر */
+        .draggable-box,
+        .draggable-box > div:not(.box-font-controls),
+        .rx-patient-details-text,
+        .rx-date-text,
+        .rx-vitals-text,
+        .rx-treatment-text,
+        #repPatientText,
+        #repTitleText,
+        #repToText,
+        #repDetailsText {
+            background: transparent !important;
+            background-color: transparent !important;
+            box-shadow: none !important;
+        }
         
         .draggable-box {
             touch-action: none !important;
             cursor: move !important;
             position: absolute !important;
-            background: transparent !important;
             border: none !important;
-            padding: 4px;
-            box-shadow: none !important;
+            padding: 4px !important;
             font-family: 'GizaFont', sans-serif !important;
             direction: rtl;
             text-align: right;
         }
-        .config-mode.draggable-box {
-            background: rgba(255, 255, 255, 0.95) !important;
+        .draggable-box.config-mode {
+            background: rgba(255, 255, 255, 0.92) !important;
+            background-color: rgba(255, 255, 255, 0.92) !important;
             border: 1px dashed #0d9488 !important;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1) !important;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
             padding: 8px !important;
             border-radius: 6px;
         }
@@ -194,15 +209,14 @@
         #medicalReportModal .draggable-box:not(#repDragBoxPatient) {
             width: fit-content !important;
             max-width: 480px !important;
-            background: transparent !important;
             border: none !important;
-            box-shadow: none !important;
             padding: 4px !important;
         }
-        #medicalReportModal .config-mode.draggable-box:not(#repDragBoxPatient) {
-            background: rgba(255, 255, 255, 0.95) !important;
+        #medicalReportModal .draggable-box.config-mode:not(#repDragBoxPatient) {
+            background: rgba(255, 255, 255, 0.92) !important;
+            background-color: rgba(255, 255, 255, 0.92) !important;
             border: 1px dashed #0d9488 !important;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1) !important;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
             padding: 8px !important;
         }
         
@@ -342,11 +356,21 @@
                 print-color-adjust: exact !important;
             }
 
-            .draggable-box {
+            .draggable-box,
+            .draggable-box > div:not(.box-font-controls),
+            .rx-patient-details-text,
+            .rx-date-text,
+            .rx-vitals-text,
+            .rx-treatment-text,
+            #repPatientText,
+            #repTitleText,
+            #repToText,
+            #repDetailsText {
                 position: absolute !important;
                 z-index: 10 !important;
                 visibility: visible !important;
                 background: transparent !important;
+                background-color: transparent !important;
                 border: none !important;
                 box-shadow: none !important;
                 padding: 4px !important;
