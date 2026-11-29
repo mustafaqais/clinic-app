@@ -182,19 +182,11 @@
             border-radius: 6px;
         }
 
-        /* ضبط حجم بوكسات التقرير الطبي على قد المحتوى فقط */
-        #medicalReportModal .draggable-box {
-            width: fit-content !important;
-            max-width: fit-content !important;
-            height: auto !important;
-        }
-
         #repDragBoxPatient {
             direction: ltr !important;
             text-align: left !important;
             width: fit-content !important;
-            max-width: fit-content !important;
-            height: auto !important;
+            max-width: 480px !important;
         }
         #repPatientText {
             direction: ltr !important;
@@ -216,8 +208,7 @@
 
         #medicalReportModal .draggable-box:not(#repDragBoxPatient) {
             width: fit-content !important;
-            max-width: fit-content !important;
-            height: auto !important;
+            max-width: 480px !important;
             border: none !important;
             padding: 4px !important;
         }
@@ -385,16 +376,10 @@
                 padding: 4px !important;
             }
 
-            #medicalReportModal .draggable-box,
-            #repDragBoxPatient {
-                width: fit-content !important;
-                max-width: fit-content !important;
-                height: auto !important;
-            }
-
             #repDragBoxPatient {
                 direction: ltr !important;
                 text-align: left !important;
+                width: fit-content !important;
             }
 
             .box-font-controls, 
