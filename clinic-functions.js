@@ -32,11 +32,19 @@ function formatReportDetailsForDisplay(rawText) {
 
 function formatMergedPatientDateLine(name, gender, age, date) {
     const parts = [];
-    if (name && String(name).trim()) parts.push(`Name: ${String(name).trim()}`);
-    if (gender && String(gender).trim()) parts.push(`Gender: ${String(gender).trim()}`);
-    if (age !== undefined && age !== null && String(age).trim() !== '') parts.push(`Age: ${String(age).trim()}`);
-    if (date && String(date).trim()) parts.push(`Date: ${String(date).trim()}`);
-    return parts.join(' | ');
+    if (name && String(name).trim()) {
+        parts.push(`<span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">Name:</span> <span dir="rtl" style="direction:rtl; unicode-bidi:isolate;">${String(name).trim()}</span>`);
+    }
+    if (gender && String(gender).trim()) {
+        parts.push(`<span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">${String(gender).trim()}</span>`);
+    }
+    if (age !== undefined && age !== null && String(age).trim() !== '') {
+        parts.push(`<span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">Age: ${String(age).trim()}</span>`);
+    }
+    if (date && String(date).trim()) {
+        parts.push(`<span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">Date: ${String(date).trim()}</span>`);
+    }
+    return parts.join(' <span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">|</span> ');
 }
 
 function applyCompactMedicalHistoryLayout() {
@@ -145,6 +153,12 @@ function applyCompactMedicalHistoryLayout() {
             background: transparent !important;
             white-space: pre-wrap !important;
             word-break: break-word !important;
+        }
+        #repCanvasContainer #repDragBoxPatient,
+        #repCanvasContainer #repPatientText {
+            direction: ltr !important;
+            text-align: left !important;
+            unicode-bidi: isolate !important;
         }
         #repCanvasContainer .draggable-box {
             position: absolute !important;
@@ -3152,7 +3166,7 @@ function attachDragBehaviorToReportBox(box, boxKey, labelText) {
     Array.from(box.children).forEach(child => {
         if (!child.classList || !child.classList.contains('box-font-controls')) {
             child.style.pointerEvents = 'none';
-            child.style.display = 'block';
+            child.style.display = (box.id === 'repDragBoxPatient') ? 'inline-flex' : 'block';
             child.style.width = 'fit-content';
             child.style.height = 'auto';
         } else {
@@ -3212,12 +3226,18 @@ function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', 
     const appFont = getAppArabicFontFamily();
     const boxEl = document.getElementById(boxId);
     const textEl = document.getElementById(textId);
+    const isPatientBox = (boxId === 'repDragBoxPatient');
+
     if (boxEl) {
         boxEl.classList.add('rep-rx-style-box');
         boxEl.style.setProperty('background', repConfigModeActive ? 'rgba(255, 255, 255, 0.65)' : 'transparent', 'important');
         boxEl.style.setProperty('border', 'none', 'important');
         boxEl.style.setProperty('box-shadow', 'none', 'important');
         boxEl.style.setProperty('font-family', appFont, 'important');
+        if (isPatientBox) {
+            boxEl.style.setProperty('direction', 'ltr', 'important');
+            boxEl.style.setProperty('text-align', 'left', 'important');
+        }
         boxEl.style.width = 'fit-content';
         boxEl.style.height = 'auto';
         boxEl.style.minHeight = '0';
@@ -3230,10 +3250,15 @@ function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', 
         textEl.style.fontWeight = isBoldTitle ? '800' : '700';
         textEl.style.setProperty('color', textColor, 'important');
         textEl.style.setProperty('font-family', appFont, 'important');
+        if (isPatientBox) {
+            textEl.style.setProperty('direction', 'ltr', 'important');
+            textEl.style.setProperty('text-align', 'left', 'important');
+            textEl.style.setProperty('unicode-bidi', 'isolate', 'important');
+        }
         textEl.style.lineHeight = '1.5';
         textEl.style.width = 'fit-content';
         textEl.style.height = 'auto';
-        textEl.style.whiteSpace = 'pre-wrap';
+        textEl.style.whiteSpace = isPatientBox ? 'nowrap' : 'pre-wrap';
         textEl.style.wordBreak = 'break-word';
     }
 }
@@ -3275,7 +3300,12 @@ function openMedicalReportModal(visitId) {
 
     const patDetailsStr = formatMergedPatientDateLine(pName, pGender, pAge, visitDate);
     const repPatText = document.getElementById('repPatientText');
-    if (repPatText) repPatText.textContent = patDetailsStr;
+    if (repPatText) {
+        repPatText.innerHTML = patDetailsStr;
+        repPatText.style.setProperty('direction', 'ltr', 'important');
+        repPatText.style.setProperty('text-align', 'left', 'important');
+        repPatText.style.setProperty('unicode-bidi', 'isolate', 'important');
+    }
 
     const repData = (visit && visit.medicalReport) ? visit.medicalReport : {};
     
@@ -3354,7 +3384,7 @@ function changeRepBoxFontSize(boxKey, delta) {
     const el = document.getElementById(targetId);
     if (el) {
         el.style.fontSize = repFontSizes[boxKey] + 'px';
-        el.style.whiteSpace = 'pre-wrap';
+        el.style.whiteSpace = (boxKey === 'patient') ? 'nowrap' : 'pre-wrap';
         el.style.wordBreak = 'break-word';
         el.style.setProperty('font-family', appFont, 'important');
         el.style.lineHeight = '1.5';
