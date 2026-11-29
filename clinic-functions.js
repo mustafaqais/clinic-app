@@ -1,96 +1,12 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.92 - Anti-Freeze & Clean Separation)
+// Clinic Master System - Complete, Unified & Updated Script (v17.85 - Fixed Medical History Labels & Grid)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
 window.targetNodeUidToDelete = window.targetNodeUidToDelete || null;
 window.targetNodeEmailToDelete = window.targetNodeEmailToDelete || null;
 
-const cloudSaveTimers = new Map();
-let settingsSaveTimer = null;
-let isPrintingInProgress = false;
-
-function schedulePatientCloudSave(patientObj, delayMs = 450) {
-    if (!patientObj || !currentUserId || isSubscriptionExpired) return;
-    const ownerUid = sessionStorage.getItem('target_doctor_uid') || currentUserId;
-    const key = String(patientObj.id);
-
-    const idx = patients.findIndex(p => Number(p.id) === Number(patientObj.id));
-    if (idx !== -1) {
-        patients[idx] = patientObj;
-    } else {
-        patients.unshift(patientObj);
-    }
-
-    if (!navigator.onLine) return;
-
-    if (cloudSaveTimers.has(key)) {
-        clearTimeout(cloudSaveTimers.get(key));
-    }
-
-    const timerId = setTimeout(() => {
-        cloudSaveTimers.delete(key);
-        db.collection('users_data').doc(ownerUid).collection('patients').doc(key).set(patientObj)
-            .catch(err => console.log("Cloud save error:", err));
-    }, delayMs);
-
-    cloudSaveTimers.set(key, timerId);
-}
-
-function scheduleSettingsCloudSave(delayMs = 350) {
-    if (!currentUserId || isSubscriptionExpired) return;
-    if (settingsSaveTimer) {
-        clearTimeout(settingsSaveTimer);
-    }
-    settingsSaveTimer = setTimeout(() => {
-        settingsSaveTimer = null;
-        saveSettingsToCloudAndLocal();
-    }, delayMs);
-}
-
-function getAppArabicFontFamily() {
-    let bodyFont = '';
-    if (document.body) {
-        bodyFont = window.getComputedStyle(document.body).fontFamily || '';
-    }
-    const cleanBodyFont = bodyFont.replace(/["']/g, '').trim();
-    if (cleanBodyFont && !cleanBodyFont.toLowerCase().includes('playfair')) {
-        return cleanBodyFont;
-    }
-    return "'Cairo', 'Tajawal', 'Noto Kufi Arabic', 'IBM Plex Sans Arabic', sans-serif";
-}
-
-function formatReportDetailsForDisplay(rawText) {
-    if (!rawText || !rawText.trim()) return '';
-    const lines = rawText.split('\n').map(l => l.trim()).filter(l => l !== '');
-    if (lines.length <= 1) {
-        return rawText;
-    }
-    return lines.map((line, idx) => {
-        const cleanLine = line.replace(/^[\d\-\•\*\.]+\s*/, '').trim();
-        return `${idx + 1}. ${cleanLine}`;
-    }).join('\n');
-}
-
-function formatMergedPatientDateLine(name, gender, age, date) {
-    const parts = [];
-    if (name && String(name).trim()) {
-        parts.push(`<span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">Name:</span> <span dir="rtl" style="direction:rtl; unicode-bidi:isolate;">${String(name).trim()}</span>`);
-    }
-    if (gender && String(gender).trim()) {
-        parts.push(`<span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">${String(gender).trim()}</span>`);
-    }
-    if (age !== undefined && age !== null && String(age).trim() !== '') {
-        parts.push(`<span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">Age: ${String(age).trim()}</span>`);
-    }
-    if (date && String(date).trim()) {
-        parts.push(`<span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">Date: ${String(date).trim()}</span>`);
-    }
-    return parts.join(' <span dir="ltr" style="direction:ltr; unicode-bidi:isolate;">|</span> ');
-}
-
 function applyCompactMedicalHistoryLayout() {
-    const appFont = getAppArabicFontFamily();
     const styleId = 'compact-med-history-style';
     let styleEl = document.getElementById(styleId);
     if (!styleEl) {
@@ -183,52 +99,6 @@ function applyCompactMedicalHistoryLayout() {
             min-height: 36px !important;
             max-height: 68px !important;
             resize: vertical !important;
-        }
-        #medicalReportModal,
-        #medicalReportModal *,
-        #repCanvasContainer,
-        #repCanvasContainer *,
-        .rep-rx-style-box {
-            font-family: ${appFont} !important;
-        }
-        #repCanvasContainer .rep-rx-style-box {
-            background: transparent !important;
-            white-space: pre-wrap !important;
-            word-break: break-word !important;
-        }
-        #repCanvasContainer #repDragBoxPatient,
-        #repCanvasContainer #repPatientText {
-            direction: ltr !important;
-            text-align: left !important;
-            unicode-bidi: isolate !important;
-        }
-        #repCanvasContainer .draggable-box {
-            position: absolute !important;
-            width: fit-content !important;
-            max-width: 92% !important;
-            height: auto !important;
-            min-height: 0 !important;
-            padding: 2px 6px !important;
-            margin: 0 !important;
-            box-sizing: border-box !important;
-            z-index: 25 !important;
-        }
-        #repCanvasContainer .draggable-box.config-mode {
-            cursor: grab !important;
-            user-select: none !important;
-            -webkit-user-select: none !important;
-            touch-action: none !important;
-            z-index: 35 !important;
-            outline: 1.5px dashed rgba(13, 148, 136, 0.75) !important;
-            background: rgba(255, 255, 255, 0.65) !important;
-            border-radius: 6px !important;
-        }
-        #repCanvasContainer .draggable-box.config-mode:active {
-            cursor: grabbing !important;
-            outline: 2px solid #0d9488 !important;
-        }
-        #repToText {
-            color: #1e3a8a !important;
         }
     `;
 
@@ -340,7 +210,7 @@ function syncLocalDataToCloud() {
         db.collection('users_data').doc(ownerUid).collection('patients').doc(String(patient.id)).set(patient)
             .catch(err => console.log("Sync error:", err));
     });
-
+    
     db.collection('users_data').doc(ownerUid).set({
         rxImage: currentDoctorRxImage,
         dictionary: medicalDict,
@@ -358,7 +228,7 @@ function navigateTo(screenId, title = null, sub = 'Cloud Secure Dashboard', save
         autoSaveMedicalRecord();
     }
     hideAllScreensInner();
-
+    
     const target = document.getElementById(screenId);
     if (target) target.style.display = 'block';
 
@@ -427,7 +297,7 @@ function goBackScreen() {
     if (screenHistory.length > 1) {
         screenHistory.pop();
         const prevScreen = screenHistory[screenHistory.length - 1];
-
+        
         hideAllScreensInner();
         document.getElementById(prevScreen).style.display = 'block';
         sessionStorage.setItem('current_screen', prevScreen);
@@ -550,7 +420,6 @@ window.addEventListener("DOMContentLoaded", () => {
     applyLanguage();
     applyDarkModeState();
     applyCompactMedicalHistoryLayout();
-    ensureReportDateBoxExists();
 
     if (!navigator.onLine) {
         const bar = document.getElementById('networkStatusBar');
@@ -578,11 +447,15 @@ window.addEventListener("DOMContentLoaded", () => {
                 if (secQuery.empty) {
                     secQuery = await db.collection('network_hierarchy').where('phone', '==', phoneOnly).get();
                 }
-
+                
                 if (!secQuery.empty) {
                     const doctorDoc = secQuery.docs[0];
                     const docData = doctorDoc.data();
-                    dataOwnerUid = docData.doctorUid || doctorDoc.id;
+                    if (docData.doctorUid) {
+                        dataOwnerUid = docData.doctorUid;
+                    } else {
+                        dataOwnerUid = doctorDoc.id;
+                    }
                     sessionStorage.setItem('target_doctor_uid', dataOwnerUid);
                     isUserSecretary = true;
                 } else {
@@ -641,7 +514,6 @@ window.addEventListener("DOMContentLoaded", () => {
                 }
             }).catch(err => console.log(err));
 
-            let isInitialSnapshot = true;
             patientsListenerUnsubscribe = db.collection('users_data').doc(dataOwnerUid).collection('patients')
                 .onSnapshot(snapshot => {
                     let cloudPatients = [];
@@ -654,17 +526,13 @@ window.addEventListener("DOMContentLoaded", () => {
                         filterPatients();
                     } else if (document.getElementById('medicalRecordScreen').style.display === 'block' && currentPatientId) {
                         const pat = patients.find(p => Number(p.id) === Number(currentPatientId));
-                        if (!pat) {
-                            showMainMenu();
-                            return;
-                        }
-                        const activeEl = document.activeElement;
-                        const isTyping = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
-                        if (isInitialSnapshot || !isTyping) {
+                        if (pat) {
+                            if (document.activeElement && (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT')) return;
                             renderVisits(pat.visits || [], false);
+                        } else {
+                            showMainMenu();
                         }
                     }
-                    isInitialSnapshot = false;
                 }, err => console.log("Real-time listener error:", err));
 
             const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
@@ -777,9 +645,9 @@ function setupFounderInterfaceAfterAuth() {
     document.getElementById('founderControlPanel').style.display = 'block';
     document.getElementById('networkMenuCard').style.display = 'flex';
     document.getElementById('cardPermissions').style.display = 'flex';
-    document.getElementById('subStatusBanner').style.display = 'none';
+    document.getElementById('subStatusBanner').style.display = 'none'; 
     isUserSecretary = false;
-
+    
     const cardNewPat = document.getElementById('cardNewPatient');
     cardNewPat.classList.remove('disabled-card');
     cardNewPat.onclick = function() {
@@ -900,7 +768,7 @@ function restorePreviousScreenState() {
 }
 
 function savePatientToCloudAndLocal(patientObj) {
-    if (!patientObj || !currentUserId || isSubscriptionExpired) return;
+    if (!currentUserId || isSubscriptionExpired) return;
     const ownerUid = sessionStorage.getItem('target_doctor_uid') || currentUserId;
 
     const idx = patients.findIndex(p => Number(p.id) === Number(patientObj.id));
@@ -966,7 +834,7 @@ function saveSettingsToCloudAndLocal() {
             fontSize: box.querySelector('.rx-patient-details-text, .rx-date-text, .rx-vitals-text, .rx-treatment-text') ? window.getComputedStyle(box.querySelector('.rx-patient-details-text, .rx-date-text, .rx-vitals-text, .rx-treatment-text')).fontSize : '1rem'
         };
     });
-
+    
     const rxStorageKey = getRxDeviceStorageKey();
     localStorage.setItem(rxStorageKey, JSON.stringify(rxLayoutData));
     localStorage.setItem('doctor_rx_layout', JSON.stringify(rxLayoutData));
@@ -1028,7 +896,7 @@ async function handleAuthSubmit() {
             .then(async res => {
                 pendingUserPass = pass;
                 currentUserId = res.user.uid;
-
+                
                 try {
                     let initialExpiry = new Date();
                     initialExpiry.setDate(initialExpiry.getDate() + 14);
@@ -1187,11 +1055,11 @@ function calculateVisitChildGrowth(visitId) {
 
     if (!isNaN(height)) {
         if (height < expectedHeight * 0.88) {
-            heightStatus = 'قصر قامة / تقزم محتمل (< P3)';
-            heightColor = '#b91c1c';
+            weightStatus = 'قصر قامة / تقزم محتمل (< P3)';
+            weightColor = '#b91c1c';
         } else if (height > expectedHeight * 1.12) {
-            heightStatus = 'طول أعلى من المعدل';
-            heightColor = '#0284c7';
+            weightStatus = 'طول أعلى من المعدل';
+            weightColor = '#0284c7';
         }
     }
 
@@ -1199,16 +1067,12 @@ function calculateVisitChildGrowth(visitId) {
                              '• <b>تقييم الطول:</b> <span style="color:' + heightColor + '; font-weight:700;">' + heightStatus + '</span>';
 
     savePatientToCloudAndLocal(patient);
-    const resBox = document.getElementById('pedsGrowthResult-' + visitId);
-    if (resBox) {
-        resBox.style.display = 'block';
-        resBox.innerHTML = visit.pedsGrowthResult;
-    }
+    renderVisits(patient.visits, false);
 }
 
 function openSpecialtiesDashboard() {
     navigateTo('specialtiesDashboardScreen', 'لوحة تحكم الاختصاصات', 'تخصيص وتفعيل الحقول الطبية');
-
+    
     document.getElementById('mod_medHistory').checked = !!specialtyConfig.medHistory;
     document.getElementById('mod_chiefComplaint').checked = !!specialtyConfig.chiefComplaint;
     document.getElementById('mod_historyPresentIllness').checked = !!specialtyConfig.historyPresentIllness;
@@ -1290,7 +1154,7 @@ async function saveSecretaryAccount() {
         const userCred = await auth.createUserWithEmailAndPassword(email, password);
         const secUid = userCred.user.uid;
         secretaryAccount = { email: phone, password };
-
+        
         if (currentUserId) {
             await db.collection('network_hierarchy').doc(currentUserId).set({
                 secretaryEmail: email.toLowerCase(),
@@ -1335,7 +1199,7 @@ async function deleteSecretaryAccount() {
         secretaryAccount = { email: "", password: "" };
         document.getElementById('secEmailInput').value = '';
         document.getElementById('secPassInput').value = '';
-
+        
         if (currentUserId) {
             await db.collection('network_hierarchy').doc(currentUserId).set({
                 secretaryEmail: "",
@@ -1389,7 +1253,7 @@ function openBackupManager() {
 function exportJsonBackup() {
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.92",
+        version: "17.85",
         patients: patients,
         trashBin: trashBin,
         medicalDict: medicalDict,
@@ -1417,7 +1281,7 @@ function restoreFromUploadedFile(input) {
     if (input.files && input.files[0]) {
         const file = input.files[0];
         const reader = new FileReader();
-
+        
         reader.onload = function(e) {
             try {
                 const parsed = JSON.parse(e.target.result);
@@ -1539,7 +1403,7 @@ function saveRxTemplateImage() {
             img.onload = function() {
                 const canvas = document.createElement('canvas');
                 const ctx = canvas.getContext('2d');
-
+                
                 let width = img.width;
                 let height = img.height;
                 const maxDim = 900;
@@ -1622,7 +1486,7 @@ function openNetworkHierarchy() {
         snapshot.forEach(doc => {
             let data = doc.data();
             data.uid = doc.id;
-
+            
             let daysLeft = 0;
             if (data.expiryDate) {
                 let diffTime = new Date(data.expiryDate).getTime() - new Date().getTime();
@@ -1636,7 +1500,7 @@ function openNetworkHierarchy() {
         usersList.sort((a, b) => a.calculatedDaysLeft - b.calculatedDaysLeft);
 
         container.innerHTML = '';
-
+        
         usersList.forEach(data => {
             const nodeUid = data.uid;
             const userEmail = data.email || data.secretaryEmail || 'مستخدم';
@@ -1649,7 +1513,7 @@ function openNetworkHierarchy() {
             const card = document.createElement('div');
             card.className = 'node-card';
             card.style.cssText = 'display:flex; flex-direction:column; margin-bottom:12px; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; gap:8px;';
-
+            
             let daysBadgeColor = data.calculatedDaysLeft <= 7 ? '#fee2e2' : '#f0fdfa';
             let daysTextColor = data.calculatedDaysLeft <= 7 ? '#b91c1c' : '#0f766e';
 
@@ -1735,7 +1599,7 @@ async function founderExtendSubscription(targetUid, daysToAdd) {
 
 function promptFounderEditName(nodeUid, currentName, userEmail) {
     targetNodeUidForNameEdit = nodeUid;
-
+    
     let modal = document.getElementById('founderEditNameModal');
     if (!modal) {
         modal = document.createElement('div');
@@ -1759,10 +1623,10 @@ function promptFounderEditName(nodeUid, currentName, userEmail) {
 
     const emailEl = document.getElementById('editNameTargetEmail');
     if (emailEl) emailEl.innerText = userEmail;
-
+    
     const inputEl = document.getElementById('founderInputDoctorName');
     if (inputEl) inputEl.value = currentName !== 'غير مسجل' ? currentName : '';
-
+    
     modal.style.display = 'flex';
 }
 
@@ -1818,10 +1682,10 @@ function promptFounderDeleteNode(nodeUid, nodeEmail) {
 
     const emailDisplay = document.getElementById('delTargetEmailDisplay');
     if (emailDisplay) emailDisplay.innerText = nodeEmail;
-
+    
     const passInput = document.getElementById('founderConfirmPassInput');
     if (passInput) passInput.value = '';
-
+    
     modal.style.display = 'flex';
 }
 
@@ -1846,7 +1710,7 @@ async function executeFounderDeleteAccount() {
 
         if (!targetNodeUidToDelete) return;
         await db.collection('network_hierarchy').doc(targetNodeUidToDelete).delete();
-
+        
         closeFounderDeleteModal();
         alert('Account deleted.');
         openNetworkHierarchy();
@@ -1899,9 +1763,9 @@ function openAnalyticsDashboard() {
     const sortedDrugs = Object.entries(drugFrequency).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const topDrugsContainer = document.getElementById('topDrugsList');
 
-    topDrugsContainer.innerHTML = sortedDrugs.length === 0
+    topDrugsContainer.innerHTML = sortedDrugs.length === 0 
         ? '<p style="font-size:0.8rem; color:#64748b; text-align:center;">No data.</p>'
-        : sortedDrugs.map(([drug, count], idx) =>
+        : sortedDrugs.map(([drug, count], idx) => 
             '<div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; padding:8px 12px; border-radius:10px; font-size:0.85rem; font-weight:600;">' +
             '<span>' + (idx + 1) + '. ' + drug + '</span>' +
             '<span style="background:#ccfbf1; color:#0f766e; padding:2px 8px; border-radius:6px; font-size:0.75rem;">' + count + ' times</span>' +
@@ -1939,7 +1803,7 @@ function closeBmiModal() {
                     visit.bmiScore = '';
                 }
                 savePatientToCloudAndLocal(patient);
-                updateVitalsSummaryBar(visit.visitId);
+                renderVisits(patient.visits, false);
             }
         }
     }
@@ -1983,7 +1847,6 @@ function calculateBmiLive() {
 }
 
 function autoResizeTextarea(textarea) {
-    if (!textarea) return;
     textarea.style.height = 'auto';
     textarea.style.height = (textarea.scrollHeight) + 'px';
 }
@@ -2012,7 +1875,7 @@ function handleCleanLiveInput(textarea, category, visitId) {
     const val = textarea.value;
     const box = document.getElementById('suggestions-' + category + '-' + visitId);
     const saveBar = document.getElementById('save-bar-' + category + '-' + visitId);
-
+    
     if (!val || val.length < 1) {
         if (box) box.style.display = 'none';
         if (saveBar) saveBar.style.display = 'none';
@@ -2086,7 +1949,7 @@ function saveLineToDict(event, category, visitId) {
     const textSpan = document.getElementById('line-text-' + category + '-' + visitId);
     if (!textSpan) return;
     const lineText = textSpan.innerText.trim();
-
+    
     let dictKey = category;
     if (category === 'chiefComplaint') dictKey = 'chief_complaint';
     else if (category === 'historyPresentIllness') dictKey = 'history_present';
@@ -2099,7 +1962,7 @@ function saveLineToDict(event, category, visitId) {
 
     if (lineText && !medicalDict[dictKey].includes(lineText)) {
         medicalDict[dictKey].push(lineText);
-        scheduleSettingsCloudSave(150);
+        saveSettingsToCloudAndLocal();
         const btn = document.getElementById('btn-save-' + category + '-' + visitId);
         if (btn) {
             btn.innerText = 'Saved!';
@@ -2138,7 +2001,7 @@ function handleMhLiveInput(inputEl, inputKey) {
         const matches = terms.filter(t => t && t.toLowerCase().startsWith(currentLine.toLowerCase()) && t.toLowerCase() !== currentLine.toLowerCase());
 
         if (matches.length > 0 && box) {
-            box.innerHTML = matches.map(m =>
+            box.innerHTML = matches.map(m => 
                 `<div class="suggestion-item" onmousedown="event.preventDefault(); selectMhSuggestion('${inputKey}', '${m.replace(/'/g, "\\'")}')">${m}</div>`
             ).join('');
             box.style.display = 'block';
@@ -2181,7 +2044,7 @@ function saveMhLineToDict(event, inputKey) {
     const lineText = textSpan.innerText.trim();
     if (lineText && !medicalDict.mh_history.includes(lineText)) {
         medicalDict.mh_history.push(lineText);
-        scheduleSettingsCloudSave(150);
+        saveSettingsToCloudAndLocal();
         const btn = document.getElementById('btn-save-' + inputKey);
         if (btn) {
             btn.innerText = 'Saved!';
@@ -2216,10 +2079,7 @@ function updateVisitFieldData(visitId, category, value) {
     } else {
         visit[category] = value;
     }
-    schedulePatientCloudSave(patient, 450);
-    if (category === 'hr' || category === 'temp' || category === 'bmiWeight') {
-        updateVitalsSummaryBar(visitId);
-    }
+    savePatientToCloudAndLocal(patient);
 }
 
 function handleLmpInput(visitId, lmpVal) {
@@ -2232,13 +2092,13 @@ function handleLmpInput(visitId, lmpVal) {
             let month = String(eddDate.getMonth() + 1).padStart(2, '0');
             let day = String(eddDate.getDate()).padStart(2, '0');
             let eddStr = year + '-' + month + '-' + day;
-
+            
             const patient = patients.find(p => Number(p.id) === Number(currentPatientId));
             if (patient) {
                 const visit = patient.visits.find(v => Number(v.visitId) === Number(visitId));
                 if (visit) {
                     visit.obsEdd = eddStr;
-                    schedulePatientCloudSave(patient, 300);
+                    savePatientToCloudAndLocal(patient);
                     const eddInput = document.getElementById('obsEdd-' + visitId);
                     if (eddInput) eddInput.value = eddStr;
                 }
@@ -2273,7 +2133,7 @@ function updateBpFields(visitId) {
     } else {
         visit.bp = '';
     }
-    schedulePatientCloudSave(patient, 300);
+    savePatientToCloudAndLocal(patient);
     updateVitalsSummaryBar(visitId);
 }
 
@@ -2394,7 +2254,7 @@ function previewAttachmentByIndex(el) {
     if (!patient) return;
     const visit = patient.visits.find(v => Number(v.visitId) === Number(visitId));
     if (!visit || !visit.attachments || !visit.attachments[index]) return;
-
+    
     const att = visit.attachments[index];
     viewAttachment(att.dataUrl, 'image');
 }
@@ -2456,7 +2316,7 @@ function confirmDeletePatientRecord() {
         if (idx !== -1) {
             const removedPatient = patients.splice(idx, 1)[0];
             trashBin.unshift({ type: 'patient', deletedAt: new Date().toLocaleString(), data: removedPatient });
-
+            
             const ownerUid = sessionStorage.getItem('target_doctor_uid') || currentUserId;
             if (ownerUid) {
                 localStorage.setItem('clinic_trash_' + ownerUid, JSON.stringify(trashBin));
@@ -2464,7 +2324,7 @@ function confirmDeletePatientRecord() {
             saveTrashToCloudAndLocal();
             deletePatientFromCloudAndLocal(removedPatient.id);
         }
-
+        
         sessionStorage.removeItem('current_patient_id');
         currentPatientId = null;
         openPatientsArchive();
@@ -2483,7 +2343,7 @@ function confirmDeleteVisit(visitId) {
         if (vIndex !== -1) {
             const removedVisit = patient.visits.splice(vIndex, 1)[0];
             trashBin.unshift({ type: 'visit', patientId: patient.id, patientName: patient.name, deletedAt: new Date().toLocaleString(), data: removedVisit });
-
+            
             saveTrashToCloudAndLocal();
             savePatientToCloudAndLocal(patient);
             renderVisits(patient.visits, false);
@@ -2498,9 +2358,9 @@ function openTrashBin() {
 
 function renderTrashItems() {
     const container = document.getElementById('trashItemsContainer');
-    container.innerHTML = trashBin.length === 0
+    container.innerHTML = trashBin.length === 0 
         ? '<p style="text-align:center; color:#64748b;">سلة المحذوفات فارغة.</p>'
-        : trashBin.map((item, index) =>
+        : trashBin.map((item, index) => 
             '<div class="trash-card" style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; padding:10px 14px; border-radius:10px; margin-bottom:8px;">' +
             '<div><h4 style="margin:0; font-size:0.9rem; color:#0f172a;">' + (item.type === 'patient' ? 'مريض: ' + (item.data.name || '') : 'مراجعة للمريض: ' + item.patientName) + '</h4>' +
             '<span style="font-size:0.75rem; color:#64748b;">تاريخ الحذف: ' + item.deletedAt + '</span></div>' +
@@ -2598,10 +2458,7 @@ function closeMedHistoryModal() {
                 };
 
                 savePatientToCloudAndLocal(patient);
-                const previewCard = document.querySelector(`.visit-card[data-visit-id="${visit.visitId}"] .medical-history-preview-card`);
-                if (previewCard) {
-                    previewCard.innerHTML = buildMedHistorySummaryText(visit.medHistory);
-                }
+                renderVisits(patient.visits, false);
             }
         }
     }
@@ -2609,31 +2466,14 @@ function closeMedHistoryModal() {
     if (modal) modal.style.display = 'none';
 }
 
-function buildMedHistorySummaryText(mh = {}) {
-    let parts = [];
-    if (mh.conditions && mh.conditions.length > 0) {
-        parts.push('<b>الأمراض المزمنة:</b> ' + mh.conditions.join(', '));
-    }
-    if (mh.otherCondition) parts.push('<b>أخرى:</b> ' + mh.otherCondition);
-    if (mh.admission) parts.push('<b>دخول المستشفى:</b> ' + mh.admission);
-    if (mh.surgery) parts.push('<b>العمليات:</b> ' + mh.surgery);
-    if (mh.family) parts.push('<b>التاريخ العائلي:</b> ' + mh.family);
-    if (mh.allergy) parts.push('<b>حساسية الأدوية:</b> ' + mh.allergy);
-    if (mh.chronicDrugs) parts.push('<b>أدوية مزمنة:</b> ' + mh.chronicDrugs);
-    if (mh.smoking) parts.push('<b>التدخين:</b> ' + mh.smoking);
-    if (mh.alcohol) parts.push('<b>الكحول:</b> ' + mh.alcohol);
-    if (mh.notes) parts.push('<b>ملاحظات:</b> ' + mh.notes);
-    return parts.length > 0 ? parts.join(' | ') : 'لم يتم تسجيل تفاصيل التاريخ المرضي بعد.';
-}
-
 function formatTreatmentForPrintOrView(rawText) {
     if (!rawText) return 'No medications prescribed.';
-
+    
     let lines = rawText.split('\n').filter(line => line.trim() !== '');
-
+    
     let htmlOutput = `<div class="rx-rx-title" style="color: #b91c1c; font-family: 'Playfair Display', serif; font-weight: 900; font-size: 1.4rem; margin-bottom: 6px; text-align: left; direction: ltr;">Rx</div>`;
     htmlOutput += `<div class="rx-treatment-list" style="text-align: left; direction: ltr;">`;
-
+    
     let counter = 1;
     lines.forEach(line => {
         let cleanLine = line.replace(/^\d+[\.\-\)]\s*/, '').trim();
@@ -2642,7 +2482,7 @@ function formatTreatmentForPrintOrView(rawText) {
             counter++;
         }
     });
-
+    
     htmlOutput += `</div>`;
     return htmlOutput;
 }
@@ -2656,25 +2496,37 @@ function openRxModal(visitId) {
 
     document.getElementById('rxDragPatientDetailsText').innerText = 'Name: ' + patient.name + ' | Age: ' + patient.age + ' | ' + (patient.gender || '');
     document.getElementById('rxDragDateText').innerText = visit.date || getTodayFormatted();
-
+    
     const bpVal = visit.bp ? 'BP: ' + visit.bp : 'BP: _____ / _____ mmHg';
     const hrVal = visit.hr ? 'HR: ' + visit.hr + ' bpm' : 'HR: _____ bpm';
     const tempVal = visit.temp ? 'Temp: ' + visit.temp + ' °C' : 'Temp: _____ °C';
     const bmiVal = visit.bmiScore ? 'BMI: ' + visit.bmiScore : 'BMI: _____';
 
     document.getElementById('rxDragVitalsText').innerText = bpVal + ' | ' + hrVal + ' | ' + tempVal + ' | ' + bmiVal;
-
+    
     const treatmentEl = document.getElementById('rxDragTreatmentText');
     if (treatmentEl) {
         treatmentEl.innerHTML = formatTreatmentForPrintOrView(visit.drugs);
     }
 
-    if (typeof prepareRxBackground === 'function') {
-        prepareRxBackground();
+    const container = document.getElementById('rxCanvasContainer');
+    const oldImg = container.querySelector('.rx-bg-img');
+    if (oldImg) oldImg.remove();
+
+    let savedRxImg = currentDoctorRxImage || localStorage.getItem('doctor_rx_template') || localStorage.getItem('clinic_rx_image') || '';
+    if (savedRxImg) {
+        const img = document.createElement('img');
+        img.src = savedRxImg;
+        img.className = 'rx-bg-img';
+        container.insertBefore(img, container.firstChild);
     }
 
     loadSavedRxLayout();
     document.getElementById('rxModal').style.display = 'flex';
+}
+
+function closeRxModal() {
+    document.getElementById('rxModal').style.display = 'none';
 }
 
 function printPrescriptionOnly(visitId) {
@@ -2713,6 +2565,14 @@ function changeBoxFontSize(boxType, delta) {
     if (!el) return;
     const currentSize = parseFloat(window.getComputedStyle(el).fontSize);
     el.style.fontSize = (currentSize + delta) + 'px';
+}
+
+function setRxPaperSize(size) {
+    const container = document.getElementById('rxCanvasContainer');
+    if (!container) return;
+    container.classList.remove('size-a4', 'size-a5');
+    container.classList.add('size-' + size);
+    localStorage.setItem('clinic_rx_paper_size', size);
 }
 
 function getRxDeviceStorageKey() {
@@ -2784,7 +2644,7 @@ function loadSavedRxLayout() {
 function injectPrintStyle(type = 'rx') {
     const width = window.innerWidth;
     let deviceType = 'desktop';
-
+    
     if (width <= 768) {
         deviceType = 'mobile';
     } else if (width > 768 && width <= 1024) {
@@ -2804,90 +2664,121 @@ function injectPrintStyle(type = 'rx') {
 }
 
 function printPrescriptionDirectly() {
-    if (isPrintingInProgress) return;
-    isPrintingInProgress = true;
-
     const isMobile = window.innerWidth <= 768;
-    isConfigMode = false;
-    document.querySelectorAll('#rxModal .draggable-box').forEach(b => b.classList.remove('config-mode'));
-    updateConfigModeUI();
-
-    const container = document.getElementById('rxCanvasContainer');
-    if (!container) {
-        isPrintingInProgress = false;
-        return;
-    }
-
-    if (typeof prepareRxBackground === 'function') {
-        prepareRxBackground();
-    }
-
-    const controls = container.querySelectorAll('.box-font-controls');
-    controls.forEach(c => c.style.display = 'none');
-
-    const reportModal = document.getElementById('medicalReportModal');
-    let reportWasOpen = false;
-    if (reportModal && (reportModal.style.display === 'flex' || window.getComputedStyle(reportModal).display === 'flex')) {
-        reportModal.style.display = 'none';
-        reportWasOpen = true;
-    }
-
-    const cleanupAfterPrint = () => {
-        document.body.classList.remove('is-printing-rx-only');
-        controls.forEach(c => c.style.display = '');
-        if (reportWasOpen && reportModal) {
-            reportModal.style.display = 'flex';
-        }
-        isPrintingInProgress = false;
-    };
 
     if (isMobile) {
-        const printWin = window.open('', '_blank');
-        html2canvas(container, { scale: 1.5, useCORS: true }).then(canvas => {
-            const imgData = canvas.toDataURL('image/jpeg', 0.85);
-            if (printWin) {
-                printWin.document.write(`
-                    <html>
-                        <head>
-                            <title>Print Prescription</title>
-                            <style>
-                                body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #fff; display: flex; justify-content: center; align-items: center; }
-                                img { width: 100%; height: auto; max-height: 100vh; object-fit: contain; }
-                                @page { size: auto; margin: 0; }
-                            </style>
-                        </head>
-                        <body>
-                            <img src="${imgData}" onload="window.print(); window.close();" />
-                        </body>
-                    </html>
-                `);
-                printWin.document.close();
-            } else {
-                alert("يرجى السماح بالنوافذ المنبثقة لطباعة الروشتة على الموبايل.");
+        isConfigMode = false;
+        document.querySelectorAll('#rxModal .draggable-box').forEach(b => b.classList.remove('config-mode'));
+        updateConfigModeUI();
+
+        const container = document.getElementById('rxCanvasContainer');
+        if (!container) return;
+
+        let bgImg = container.querySelector('.rx-bg-img');
+        let savedRxImg = currentDoctorRxImage || localStorage.getItem('doctor_rx_template') || localStorage.getItem('clinic_rx_image') || '';
+        
+        if (!bgImg && savedRxImg) {
+            bgImg = document.createElement('img');
+            bgImg.src = savedRxImg;
+            bgImg.className = 'rx-bg-img';
+            container.insertBefore(bgImg, container.firstChild);
+        } else if (bgImg && savedRxImg) {
+            bgImg.src = savedRxImg;
+            bgImg.style.display = 'block';
+        }
+
+        const controls = container.querySelectorAll('.box-font-controls');
+        controls.forEach(c => c.style.display = 'none');
+
+        const reportModal = document.getElementById('medicalReportModal');
+        let reportWasOpen = false;
+        if (reportModal && (reportModal.style.display === 'flex' || window.getComputedStyle(reportModal).display === 'flex')) {
+            reportModal.style.display = 'none';
+            reportWasOpen = true;
+        }
+
+        html2canvas(container, { scale: 2, useCORS: true }).then(canvas => {
+            const imgData = canvas.toDataURL('image/jpeg', 0.90);
+            
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                    <head>
+                        <title>Print Prescription</title>
+                        <style>
+                            body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #fff; display: flex; justify-content: center; align-items: center; }
+                            img { width: 100%; height: auto; max-height: 100vh; object-fit: contain; }
+                            @page { size: auto; margin: 0; }
+                        </style>
+                    </head>
+                    <body>
+                        <img src="${imgData}" onload="window.print(); window.close();" />
+                    </body>
+                </html>
+            `);
+            printWindow.document.close();
+
+            controls.forEach(c => c.style.display = '');
+            if (reportWasOpen && reportModal) {
+                reportModal.style.display = 'flex';
             }
-            cleanupAfterPrint();
         }).catch(err => {
             console.error("Mobile print canvas error:", err);
-            if (printWin) printWin.close();
             alert("تعذر إنشاء صورة الطباعة للموبايل.");
-            cleanupAfterPrint();
+            controls.forEach(c => c.style.display = '');
         });
+
     } else {
         injectPrintStyle('rx');
+
+        isConfigMode = false;
+        document.querySelectorAll('#rxModal .draggable-box').forEach(b => b.classList.remove('config-mode'));
+        updateConfigModeUI();
+
+        const container = document.getElementById('rxCanvasContainer');
+        if (!container) return;
+
+        let bgImg = container.querySelector('.rx-bg-img');
+        let savedRxImg = currentDoctorRxImage || localStorage.getItem('doctor_rx_template') || localStorage.getItem('clinic_rx_image') || '';
+        
+        if (!bgImg && savedRxImg) {
+            bgImg = document.createElement('img');
+            bgImg.src = savedRxImg;
+            bgImg.className = 'rx-bg-img';
+            container.insertBefore(bgImg, container.firstChild);
+        } else if (bgImg && savedRxImg) {
+            bgImg.src = savedRxImg;
+            bgImg.style.display = 'block';
+        }
+
+        const controls = container.querySelectorAll('.box-font-controls');
+        controls.forEach(c => c.style.display = 'none');
+        
         document.body.classList.add('is-printing-rx-only');
         document.body.classList.remove('is-printing-report-only');
+        
+        const reportModal = document.getElementById('medicalReportModal');
+        let reportWasOpen = false;
+        if (reportModal && (reportModal.style.display === 'flex' || window.getComputedStyle(reportModal).display === 'flex')) {
+            reportModal.style.display = 'none';
+            reportWasOpen = true;
+        }
 
         setTimeout(() => {
             window.print();
-            setTimeout(cleanupAfterPrint, 600);
-        }, 250);
+        }, 400);
+
+        setTimeout(() => {
+            document.body.classList.remove('is-printing-rx-only');
+            controls.forEach(c => c.style.display = '');
+            if (reportWasOpen && reportModal) {
+                reportModal.style.display = 'flex';
+            }
+        }, 1500);
     }
 }
 
 function printMedicalReportDirectly() {
-    if (isPrintingInProgress) return;
-    isPrintingInProgress = true;
-
     injectPrintStyle('report');
 
     if (repConfigModeActive) {
@@ -2906,46 +2797,40 @@ function printMedicalReportDirectly() {
         rxModal.style.display = 'none';
         rxWasOpen = true;
     }
-
-    const triggerPrint = () => {
-        setTimeout(() => {
-            window.print();
-            setTimeout(() => {
-                document.body.classList.remove('is-printing-report-only');
-                controls.forEach(c => c.style.display = '');
-                if (rxWasOpen && rxModal) {
-                    rxModal.style.display = 'flex';
-                }
-                isPrintingInProgress = false;
-            }, 600);
-        }, 250);
-    };
-
+    
     if (container && currentVisitIdForModal && currentPatientId) {
-        html2canvas(container, { scale: 1.5, useCORS: true }).then(canvas => {
-            const reportDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        html2canvas(container, { scale: 2, useCORS: true }).then(canvas => {
+            const reportDataUrl = canvas.toDataURL('image/jpeg', 0.85);
             const patient = patients.find(p => Number(p.id) === Number(currentPatientId));
             if (patient) {
                 const visit = patient.visits.find(v => Number(v.visitId) === Number(currentVisitIdForModal));
                 if (visit) {
                     if (!visit.attachments) visit.attachments = [];
                     const titleVal = (visit.medicalReport && visit.medicalReport.title) ? visit.medicalReport.title : "تقرير طبي";
-                    visit.attachments.unshift({
-                        name: titleVal + "_" + getTodayFormatted() + ".jpg",
-                        dataUrl: reportDataUrl
+                    visit.attachments.unshift({ 
+                        name: titleVal + "_" + getTodayFormatted() + ".jpg", 
+                        dataUrl: reportDataUrl 
                     });
                     savePatientToCloudAndLocal(patient);
                     renderVisits(patient.visits, false);
                 }
             }
-            triggerPrint();
         }).catch(err => {
             console.log("Auto-save report attachment error:", err);
-            triggerPrint();
         });
-    } else {
-        triggerPrint();
     }
+
+    setTimeout(() => {
+        window.print();
+    }, 400);
+    
+    setTimeout(() => {
+        document.body.classList.remove('is-printing-report-only');
+        controls.forEach(c => c.style.display = '');
+        if (rxWasOpen && rxModal) {
+            rxModal.style.display = 'flex';
+        }
+    }, 1500);
 }
 
 function openPrescriptionPDF() {
@@ -2957,12 +2842,12 @@ function openPrescriptionPDF() {
     const controls = container.querySelectorAll('.box-font-controls');
     controls.forEach(c => c.style.display = 'none');
 
-    html2canvas(container, { scale: 1.5, useCORS: true }).then(canvas => {
+    html2canvas(container, { scale: 2, useCORS: true }).then(canvas => {
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF('portrait', 'mm', 'a4');
         const imgWidth = 210;
         const imgHeight = (canvas.height * imgWidth) / canvas.width;
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, imgWidth, imgHeight);
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, imgWidth, imgHeight);
         pdf.save('Prescription_' + Date.now() + '.pdf');
         controls.forEach(c => c.style.display = '');
     });
@@ -2982,13 +2867,13 @@ function initDraggableElements() {
             activeBox = box;
             startX = e.clientX;
             startY = e.clientY;
-
-            const cWidth = container.clientWidth || 1;
-            const cHeight = container.clientHeight || 1;
-
+            
+            const cWidth = container.clientWidth;
+            const cHeight = container.clientHeight;
+            
             initialLeftPct = (box.offsetLeft / cWidth) * 100;
             initialTopPct = (box.offsetTop / cHeight) * 100;
-
+            
             box.setPointerCapture(e.pointerId);
             e.stopPropagation();
         });
@@ -2997,9 +2882,9 @@ function initDraggableElements() {
             if (!activeBox || activeBox !== box) return;
             const dx = e.clientX - startX;
             const dy = e.clientY - startY;
-
-            const cWidth = container.clientWidth || 1;
-            const cHeight = container.clientHeight || 1;
+            
+            const cWidth = container.clientWidth;
+            const cHeight = container.clientHeight;
 
             let newLeftPct = initialLeftPct + (dx / cWidth) * 100;
             let newTopPct = initialTopPct + (dy / cHeight) * 100;
@@ -3016,16 +2901,46 @@ function initDraggableElements() {
                 }
             }
         });
+
+        box.addEventListener('touchstart', (e) => {
+            if (!isConfigMode || e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+            if (e.touches.length === 1 && container) {
+                activeBox = box;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                const cWidth = container.clientWidth;
+                const cHeight = container.clientHeight;
+                initialLeftPct = (box.offsetLeft / cWidth) * 100;
+                initialTopPct = (box.offsetTop / cHeight) * 100;
+                e.stopPropagation();
+            }
+        }, { passive: true });
+
+        box.addEventListener('touchmove', (e) => {
+            if (!activeBox || activeBox !== box || !container) return;
+            if (e.touches.length === 1) {
+                let dx = e.touches[0].clientX - startX;
+                let dy = e.touches[0].clientY - startY;
+                const cWidth = container.clientWidth;
+                const cHeight = container.clientHeight;
+                let newLeftPct = initialLeftPct + (dx / cWidth) * 100;
+                let newTopPct = initialTopPct + (dy / cHeight) * 100;
+                box.style.left = newLeftPct + '%';
+                box.style.top = newTopPct + '%';
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        box.addEventListener('touchend', (e) => {
+            if (activeBox === box) {
+                activeBox = null;
+            }
+        });
     });
 }
 
 let repConfigModeActive = false;
-let repFontSizes = { patient: 15, title: 17, to: 15, details: 15 };
-let activeRepDragBox = null;
-let repDragStartX = 0;
-let repDragStartY = 0;
-let repDragInitLeftPct = 0;
-let repDragInitTopPct = 0;
+let repFontSizes = { patient: 14, title: 16, to: 15, details: 15 };
 
 function getReportDeviceStorageKey() {
     const width = window.innerWidth;
@@ -3036,139 +2951,6 @@ function getReportDeviceStorageKey() {
     } else {
         return 'clinic_rep_layout_desktop';
     }
-}
-
-if (!window.__repGlobalDragListenersBound) {
-    window.__repGlobalDragListenersBound = true;
-
-    const handleRepPointerDown = (e) => {
-        if (!repConfigModeActive) return;
-        if (e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('.box-font-controls')) return;
-
-        const box = e.target.closest('#repCanvasContainer .draggable-box');
-        if (!box) return;
-
-        const container = document.getElementById('repCanvasContainer');
-        if (!container) return;
-
-        activeRepDragBox = box;
-        repDragStartX = e.clientX;
-        repDragStartY = e.clientY;
-
-        const cWidth = container.clientWidth || 1;
-        const cHeight = container.clientHeight || 1;
-
-        repDragInitLeftPct = (box.offsetLeft / cWidth) * 100;
-        repDragInitTopPct = (box.offsetTop / cHeight) * 100;
-
-        if (box.setPointerCapture && e.pointerId !== undefined) {
-            try { box.setPointerCapture(e.pointerId); } catch (_) {}
-        }
-
-        e.preventDefault();
-        e.stopPropagation();
-    };
-
-    const handleRepPointerMove = (e) => {
-        if (!activeRepDragBox || !repConfigModeActive) return;
-        const container = document.getElementById('repCanvasContainer');
-        if (!container) return;
-
-        const cWidth = container.clientWidth || 1;
-        const cHeight = container.clientHeight || 1;
-
-        const dx = e.clientX - repDragStartX;
-        const dy = e.clientY - repDragStartY;
-
-        const newLeftPct = repDragInitLeftPct + (dx / cWidth) * 100;
-        const newTopPct = repDragInitTopPct + (dy / cHeight) * 100;
-
-        activeRepDragBox.style.left = newLeftPct + '%';
-        activeRepDragBox.style.top = newTopPct + '%';
-        activeRepDragBox.style.width = 'fit-content';
-        activeRepDragBox.style.height = 'auto';
-
-        if (e.cancelable) e.preventDefault();
-    };
-
-    const handleRepPointerUp = (e) => {
-        if (activeRepDragBox && activeRepDragBox.releasePointerCapture && e && e.pointerId !== undefined) {
-            try { activeRepDragBox.releasePointerCapture(e.pointerId); } catch (_) {}
-        }
-        activeRepDragBox = null;
-    };
-
-    document.addEventListener('pointerdown', handleRepPointerDown, true);
-    window.addEventListener('pointermove', handleRepPointerMove);
-    window.addEventListener('pointerup', handleRepPointerUp);
-    window.addEventListener('pointercancel', handleRepPointerUp);
-}
-
-function buildUnifiedBoxControlsHtml(boxKey, labelText) {
-    return `
-        <div class="box-font-controls rep-unified-bar" style="display:${repConfigModeActive ? 'inline-flex' : 'none'}; align-items:center; gap:5px; margin-bottom:3px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:7px; padding:3px 7px; width:fit-content; height:auto;">
-            <button type="button" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation(); changeRepBoxFontSize('${boxKey}', 1)" style="width:24px; height:22px; border:none; border-radius:5px; background:#0d9488; color:#fff; font-weight:800; font-size:0.85rem; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">+</button>
-            <button type="button" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation(); changeRepBoxFontSize('${boxKey}', -1)" style="width:24px; height:22px; border:none; border-radius:5px; background:#334155; color:#fff; font-weight:800; font-size:0.85rem; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">-</button>
-            <span style="font-size:0.75rem; font-weight:700; color:#1e293b; padding-inline:3px;">${labelText}</span>
-        </div>
-    `;
-}
-
-function attachDragBehaviorToReportBox(box, boxKey, labelText) {
-    if (!box) return;
-    box.classList.add('draggable-box', 'rep-rx-style-box');
-    if (repConfigModeActive) {
-        box.classList.add('config-mode');
-    } else {
-        box.classList.remove('config-mode');
-    }
-    box.style.touchAction = 'none';
-    box.style.pointerEvents = 'auto';
-    box.style.width = 'fit-content';
-    box.style.height = 'auto';
-    box.style.minHeight = '0';
-
-    const oldControls = Array.from(box.querySelectorAll('.box-font-controls'));
-    oldControls.forEach(ctrl => ctrl.remove());
-
-    if (boxKey && labelText) {
-        const temp = document.createElement('div');
-        temp.innerHTML = buildUnifiedBoxControlsHtml(boxKey, labelText).trim();
-        const barEl = temp.firstElementChild;
-        if (barEl) {
-            box.insertBefore(barEl, box.firstChild);
-        }
-    }
-
-    Array.from(box.children).forEach(child => {
-        if (!child.classList || !child.classList.contains('box-font-controls')) {
-            child.style.pointerEvents = 'none';
-            child.style.display = (box.id === 'repDragBoxPatient') ? 'inline-flex' : 'block';
-            child.style.width = 'fit-content';
-            child.style.height = 'auto';
-        } else {
-            child.style.pointerEvents = 'auto';
-        }
-    });
-}
-
-function ensureReportDateBoxExists() {
-    const oldDateBox = document.getElementById('repDragBoxDate');
-    if (oldDateBox) {
-        oldDateBox.remove();
-    }
-
-    const boxMeta = [
-        { id: 'repDragBoxPatient', key: 'patient', label: 'الاسم والجنس والعمر والتاريخ:' },
-        { id: 'repDragBoxTitle', key: 'title', label: 'خط العنوان:' },
-        { id: 'repDragBoxTo', key: 'to', label: 'خط الجهة الموجهة:' },
-        { id: 'repDragBoxDetails', key: 'details', label: 'خط التفاصيل:' }
-    ];
-
-    boxMeta.forEach(item => {
-        const el = document.getElementById(item.id);
-        if (el) attachDragBehaviorToReportBox(el, item.key, item.label);
-    });
 }
 
 function toggleMedicalReportInputs(visitId) {
@@ -3196,48 +2978,7 @@ function updateReportFieldData(visitId, fieldName, value) {
         visit.medicalReport = { title: "تقرير طبي", to: "", details: "" };
     }
     visit.medicalReport[fieldName] = value;
-    schedulePatientCloudSave(patient, 450);
-}
-
-function styleReportBoxLikeRx(boxId, textId, fontSizePx, textColor = '#000000', isBoldTitle = false) {
-    const appFont = getAppArabicFontFamily();
-    const boxEl = document.getElementById(boxId);
-    const textEl = document.getElementById(textId);
-    const isPatientBox = (boxId === 'repDragBoxPatient');
-
-    if (boxEl) {
-        boxEl.classList.add('rep-rx-style-box');
-        boxEl.style.setProperty('background', repConfigModeActive ? 'rgba(255, 255, 255, 0.65)' : 'transparent', 'important');
-        boxEl.style.setProperty('border', 'none', 'important');
-        boxEl.style.setProperty('box-shadow', 'none', 'important');
-        boxEl.style.setProperty('font-family', appFont, 'important');
-        if (isPatientBox) {
-            boxEl.style.setProperty('direction', 'ltr', 'important');
-            boxEl.style.setProperty('text-align', 'left', 'important');
-        }
-        boxEl.style.width = 'fit-content';
-        boxEl.style.height = 'auto';
-        boxEl.style.minHeight = '0';
-        boxEl.style.padding = '2px 6px';
-        boxEl.style.maxWidth = '92%';
-    }
-    if (textEl) {
-        textEl.classList.add('rep-rx-style-box');
-        textEl.style.fontSize = fontSizePx + 'px';
-        textEl.style.fontWeight = isBoldTitle ? '800' : '700';
-        textEl.style.setProperty('color', textColor, 'important');
-        textEl.style.setProperty('font-family', appFont, 'important');
-        if (isPatientBox) {
-            textEl.style.setProperty('direction', 'ltr', 'important');
-            textEl.style.setProperty('text-align', 'left', 'important');
-            textEl.style.setProperty('unicode-bidi', 'isolate', 'important');
-        }
-        textEl.style.lineHeight = '1.5';
-        textEl.style.width = 'fit-content';
-        textEl.style.height = 'auto';
-        textEl.style.whiteSpace = isPatientBox ? 'nowrap' : 'pre-wrap';
-        textEl.style.wordBreak = 'break-word';
-    }
+    savePatientToCloudAndLocal(patient);
 }
 
 function openMedicalReportModal(visitId) {
@@ -3245,9 +2986,6 @@ function openMedicalReportModal(visitId) {
     const modal = document.getElementById('medicalReportModal');
     if (!modal) return;
     modal.style.display = 'flex';
-
-    applyCompactMedicalHistoryLayout();
-    ensureReportDateBoxExists();
 
     let savedRxImg = currentDoctorRxImage || localStorage.getItem('doctor_rx_template') || localStorage.getItem('clinic_rx_image') || '';
     const container = document.getElementById('repCanvasContainer');
@@ -3270,22 +3008,18 @@ function openMedicalReportModal(visitId) {
     const patient = patients.find(p => Number(p.id) === Number(currentPatientId));
     const visit = patient ? patient.visits.find(v => Number(v.visitId) === Number(visitId)) : null;
 
-    const pName = patient ? patient.name : 'مريض';
-    const pGender = patient ? (patient.gender || '') : '';
-    const pAge = patient ? patient.age : '';
-    const visitDate = visit ? (visit.date || getTodayFormatted()) : getTodayFormatted();
+    let pName = patient ? patient.name : 'مريض';
+    let pAge = patient ? patient.age : '';
+    let pGender = patient ? (patient.gender || '') : '';
+    let pCity = patient && patient.city ? ' | المحافظة: ' + patient.city : '';
+    let visitDate = visit ? (visit.date || getTodayFormatted()) : getTodayFormatted();
 
-    const patDetailsStr = formatMergedPatientDateLine(pName, pGender, pAge, visitDate);
+    let patDetailsStr = "الاسم: " + pName + " | العمر: " + pAge + " | الجنس: " + pGender + pCity + " | التاريخ: " + visitDate;
     const repPatText = document.getElementById('repPatientText');
-    if (repPatText) {
-        repPatText.innerHTML = patDetailsStr;
-        repPatText.style.setProperty('direction', 'ltr', 'important');
-        repPatText.style.setProperty('text-align', 'left', 'important');
-        repPatText.style.setProperty('unicode-bidi', 'isolate', 'important');
-    }
+    if (repPatText) repPatText.textContent = patDetailsStr;
 
     const repData = (visit && visit.medicalReport) ? visit.medicalReport : {};
-
+    
     let titleVal = repData.title || (document.getElementById('rep_title_' + visitId) ? document.getElementById('rep_title_' + visitId).value : "تقرير طبي");
     let toVal = repData.to || (document.getElementById('rep_to_' + visitId) ? document.getElementById('rep_to_' + visitId).value : "");
     let detailsVal = repData.details || (document.getElementById('rep_details_' + visitId) ? document.getElementById('rep_details_' + visitId).value : "");
@@ -3299,27 +3033,34 @@ function openMedicalReportModal(visitId) {
     const repDetailsText = document.getElementById('repDetailsText');
 
     if (repTitleText) repTitleText.textContent = titleVal || "تقرير طبي";
-    if (repToText) repToText.textContent = toVal ? `إلى: ${toVal}` : "";
-    if (repDetailsText) repDetailsText.textContent = formatReportDetailsForDisplay(detailsVal);
+    if (repToText) repToText.textContent = toVal ? "إلى: " + toVal : "";
+    
+    if (repDetailsText) {
+        repDetailsText.textContent = detailsVal;
+        repDetailsText.style.whiteSpace = 'pre-wrap';
+        repDetailsText.style.wordBreak = 'break-word';
+        repDetailsText.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
+        repDetailsText.style.lineHeight = '1.6';
+    }
 
     loadRepLayoutPositions();
+    setTimeout(loadRepLayoutPositions, 50);
+    setTimeout(loadRepLayoutPositions, 150);
+}
+
+function closeMedicalReportModal() {
+    const modal = document.getElementById('medicalReportModal');
+    if (modal) modal.style.display = 'none';
 }
 
 function toggleRepConfigMode() {
     repConfigModeActive = !repConfigModeActive;
-    if (!repConfigModeActive) {
-        activeRepDragBox = null;
-    }
-    ensureReportDateBoxExists();
-
     const boxes = ['repDragBoxPatient', 'repDragBoxTitle', 'repDragBoxTo', 'repDragBoxDetails'];
     boxes.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             if (repConfigModeActive) el.classList.add('config-mode');
             else el.classList.remove('config-mode');
-            const ctrls = el.querySelector('.box-font-controls');
-            if (ctrls) ctrls.style.display = repConfigModeActive ? 'inline-flex' : 'none';
         }
     });
 
@@ -3336,49 +3077,112 @@ function toggleRepConfigMode() {
 }
 
 function changeRepBoxFontSize(boxKey, delta) {
-    const appFont = getAppArabicFontFamily();
-    repFontSizes[boxKey] = Math.max(10, Math.min(34, (repFontSizes[boxKey] || 15) + delta));
+    repFontSizes[boxKey] = Math.max(10, Math.min(30, (repFontSizes[boxKey] || 14) + delta));
     let targetId = '';
-    let boxId = '';
-    if (boxKey === 'patient') { targetId = 'repPatientText'; boxId = 'repDragBoxPatient'; }
-    else if (boxKey === 'title') { targetId = 'repTitleText'; boxId = 'repDragBoxTitle'; }
-    else if (boxKey === 'to') { targetId = 'repToText'; boxId = 'repDragBoxTo'; }
-    else if (boxKey === 'details') { targetId = 'repDetailsText'; boxId = 'repDragBoxDetails'; }
+    if (boxKey === 'patient') targetId = 'repPatientText';
+    else if (boxKey === 'title') targetId = 'repTitleText';
+    else if (boxKey === 'to') targetId = 'repToText';
+    else if (boxKey === 'details') targetId = 'repDetailsText';
 
     const el = document.getElementById(targetId);
     if (el) {
         el.style.fontSize = repFontSizes[boxKey] + 'px';
-        el.style.whiteSpace = (boxKey === 'patient') ? 'nowrap' : 'pre-wrap';
-        el.style.wordBreak = 'break-word';
-        el.style.setProperty('font-family', appFont, 'important');
-        el.style.lineHeight = '1.5';
-        el.style.width = 'fit-content';
-        el.style.height = 'auto';
+        if (boxKey === 'details') {
+            el.style.whiteSpace = 'pre-wrap';
+            el.style.wordBreak = 'break-word';
+            el.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
+        }
     }
-    const boxEl = document.getElementById(boxId);
-    if (boxEl) {
-        boxEl.style.width = 'fit-content';
-        boxEl.style.height = 'auto';
+}
+
+function saveRepLayoutPositions() {
+    let positions = {};
+    const container = document.getElementById('repCanvasContainer');
+    const cWidth = container ? container.clientWidth : 1;
+    const cHeight = container ? container.clientHeight : 1;
+
+    const boxes = ['repDragBoxPatient', 'repDragBoxTitle', 'repDragBoxTo', 'repDragBoxDetails'];
+    boxes.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            const leftPx = el.offsetLeft;
+            const topPx = el.offsetTop;
+            const widthPx = el.offsetWidth;
+
+            positions[id] = {
+                top: ((topPx / cHeight) * 100) + '%',
+                left: ((leftPx / cWidth) * 100) + '%',
+                width: ((widthPx / cWidth) * 100) + '%'
+            };
+        }
+    });
+    positions.fontSizes = repFontSizes;
+    
+    const storageKey = getReportDeviceStorageKey();
+    const jsonStr = JSON.stringify(positions);
+    
+    localStorage.setItem(storageKey, jsonStr);
+    localStorage.setItem('clinic_rep_custom_layout', jsonStr);
+    localStorage.setItem('clinic_rep_layout_v1', jsonStr);
+
+    if (typeof saveSettingsToCloudAndLocal === 'function') {
+        saveSettingsToCloudAndLocal();
+    }
+    
+    loadRepLayoutPositions();
+    alert('✨ تم حفظ أماكن وترتيب التقرير الطبي بنجاح وثبيتها نهائياً!');
+    
+    if (repConfigModeActive) {
+        toggleRepConfigMode();
     }
 }
 
 function loadRepLayoutPositions() {
-    if (typeof loadSavedRepLayoutPositions === 'function') {
-        loadSavedRepLayoutPositions();
-        return;
+    const storageKey = getReportDeviceStorageKey();
+    let saved = localStorage.getItem(storageKey) || localStorage.getItem('clinic_rep_custom_layout') || localStorage.getItem('clinic_rep_layout_v1');
+
+    if (saved) {
+        try {
+            let data = JSON.parse(saved);
+            const boxes = ['repDragBoxPatient', 'repDragBoxTitle', 'repDragBoxTo', 'repDragBoxDetails'];
+            boxes.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && data[id]) {
+                    if (data[id].top) el.style.top = data[id].top;
+                    if (data[id].left) el.style.left = data[id].left;
+                    if (data[id].width) {
+                        el.style.width = data[id].width;
+                        el.style.maxWidth = '100%';
+                    }
+                }
+            });
+            if (data.fontSizes) {
+                repFontSizes = data.fontSizes;
+            }
+            
+            if (document.getElementById('repPatientText')) document.getElementById('repPatientText').style.fontSize = (repFontSizes.patient || 14) + 'px';
+            if (document.getElementById('repTitleText')) document.getElementById('repTitleText').style.fontSize = (repFontSizes.title || 16) + 'px';
+            if (document.getElementById('repToText')) document.getElementById('repToText').style.fontSize = (repFontSizes.to || 15) + 'px';
+            
+            const detailsEl = document.getElementById('repDetailsText');
+            if (detailsEl) {
+                detailsEl.style.fontSize = (repFontSizes.details || 15) + 'px';
+                detailsEl.style.whiteSpace = 'pre-wrap';
+                detailsEl.style.wordBreak = 'break-word';
+                detailsEl.style.fontFamily = "'Cairo', 'Tajawal', sans-serif";
+                detailsEl.style.lineHeight = '1.6';
+            }
+        } catch(e) {
+            console.log("Error loading rep layout:", e);
+        }
     }
-    ensureReportDateBoxExists();
-    styleReportBoxLikeRx('repDragBoxPatient', 'repPatientText', repFontSizes.patient || 15, '#b91c1c', false);
-    styleReportBoxLikeRx('repDragBoxTitle', 'repTitleText', repFontSizes.title || 17, '#000000', true);
-    styleReportBoxLikeRx('repDragBoxTo', 'repToText', repFontSizes.to || 15, '#1e3a8a', true);
-    styleReportBoxLikeRx('repDragBoxDetails', 'repDetailsText', repFontSizes.details || 15, '#000000', false);
 }
 
 function printMedicalReportOnly(visitId) {
     openMedicalReportModal(visitId);
     setTimeout(() => {
         printMedicalReportDirectly();
-    }, 250);
+    }, 400);
 }
 
 function autoSaveMedicalRecord() {}
@@ -3390,7 +3194,7 @@ function showMainMenu() {
 
 function openPatientsArchive() {
     navigateTo('archiveScreen', translations[currentLang].archive, 'Search & records');
-
+    
     const savedSort = localStorage.getItem('clinic_archive_sort');
     const sortEl = document.getElementById('filterSort');
     if (sortEl && savedSort) {
@@ -3408,7 +3212,7 @@ function openDictionaryManager() {
 function renderDictTerms() {
     const catSelect = document.getElementById('dictCategorySelect');
     const cat = catSelect ? catSelect.value : 'drugs';
-
+    
     let dictKey = cat;
     if (cat === 'chiefComplaint') dictKey = 'chief_complaint';
     else if (cat === 'historyPresentIllness') dictKey = 'history_present';
@@ -3425,16 +3229,16 @@ function renderDictTerms() {
     const container = document.getElementById('dictItemsList');
     if (!container) return;
 
-    container.innerHTML = terms.length === 0
+    container.innerHTML = terms.length === 0 
         ? '<p style="text-align:center; color:#64748b;">No terms in this category.</p>'
-        : terms.map((term, index) =>
+        : terms.map((term, index) => 
             '<div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 12px; border-radius:8px; margin-bottom:6px;">' +
             '<span style="font-size:0.85rem; font-weight:600; color:#0f172a;">' + term + '</span>' +
             '<div style="display:flex; gap:4px;">' +
             '<button onclick="editDictTerm(\'' + cat + '\', ' + index + ')" style="background:#e0f2fe; color:#0369a1; border:none; border-radius:6px; padding:4px 8px; font-size:0.72rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-pen"></i> تعديل</button>' +
             '<button onclick="removeDictTerm(\'' + cat + '\', ' + index + ')" style="background:#fee2e2; color:#ef4444; border:none; border-radius:6px; padding:4px 8px; font-size:0.72rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-trash"></i> حذف</button>' +
             '</div></div>'
-        ).join('') +
+        ).join('') + 
         '<div style="display:flex; gap:8px; margin-top:12px;">' +
         '<div class="input-wrapper" style="flex:1;"><input type="text" id="newDictTermInput" placeholder="Add new term..."></div>' +
         '<button class="btn-main" onclick="addNewDictTerm(\'' + cat + '\')" style="width:auto; padding:0 16px;">Add</button>' +
@@ -3520,7 +3324,7 @@ function openBulkAddModal() {
         `;
         document.body.appendChild(modalDiv);
     }
-
+    
     const inputEl = document.getElementById('bulkDictInput');
     if (inputEl) inputEl.value = '';
     document.getElementById('bulkAddDictModal').style.display = 'flex';
@@ -3537,7 +3341,7 @@ function processAndSaveBulkDict() {
         alert('خطأ: حقل الإدخال غير موجود.');
         return;
     }
-
+    
     const text = textElement.value;
     if (!text.trim()) {
         alert('الرجاء إدخال أو لصق القائمة أولاً.');
@@ -3546,7 +3350,7 @@ function processAndSaveBulkDict() {
 
     const catSelect = document.getElementById('dictCategorySelect');
     const cat = catSelect ? catSelect.value : 'drugs';
-
+    
     let dictKey = cat;
     if (cat === 'chiefComplaint') dictKey = 'chief_complaint';
     else if (cat === 'historyPresentIllness') dictKey = 'history_present';
@@ -3609,18 +3413,18 @@ function saveNewPatient(e) {
         phone: document.getElementById('pPhone').value || 'N/A',
         visits: [{ visitId: Date.now(), date: getTodayFormatted(), medHistory: {}, chiefComplaint: '', historyPresentIllness: '', reviewSystems: '', notes: '', attachments: [] }]
     };
-
+    
     savePatientToCloudAndLocal(newPatient);
     openMedicalRecord(newPatient.id);
 }
 
 function renderPatientsList(list) {
     const container = document.getElementById('patientsList');
-    container.innerHTML = list.length === 0
+    container.innerHTML = list.length === 0 
         ? '<p style="text-align:center; color:#64748b;">No matching patients found.</p>'
         : list.map(p => {
             let lastVisitDate = p.visits && p.visits.length > 0 ? p.visits[0].date : getTodayFormatted();
-
+            
             return '<div class="patient-card" onclick="openMedicalRecord(' + p.id + ')" style="padding: 6px 10px !important; margin-bottom: 3px !important; min-height: 40px; display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer;">' +
             '<div class="patient-info" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">' +
             '<h4 style="margin: 0; font-size: 0.82rem; font-weight: 700; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;">' + p.name + '</h4>' +
@@ -3635,14 +3439,14 @@ function filterPatients() {
     try {
         const searchInput = document.getElementById('searchInput');
         const query = searchInput ? searchInput.value.toLowerCase() : '';
-
+        
         const genderEl = document.getElementById('filterGender');
         const ageGroupEl = document.getElementById('filterAgeGroup');
         const sortEl = document.getElementById('filterSort');
 
         const gender = genderEl ? genderEl.value : '';
         const ageGroup = ageGroupEl ? ageGroupEl.value : '';
-
+        
         let sortOrder = sortEl ? sortEl.value : null;
         if (!sortOrder) {
             sortOrder = localStorage.getItem('clinic_archive_sort') || 'newest';
@@ -3698,9 +3502,24 @@ function addNewVisit() {
 
 function renderVisits(visits, forceFullRender = true) {
     const container = document.getElementById('visitsContainer');
-    container.innerHTML = visits.map((v) => {
+    container.innerHTML = visits.map((v, index) => {
         const mh = v.medHistory || {};
-        const mhSummaryText = buildMedHistorySummaryText(mh);
+        let mhSummaryParts = [];
+        
+        if (mh.conditions && mh.conditions.length > 0) {
+            mhSummaryParts.push('<b>الأمراض المزمنة:</b> ' + mh.conditions.join(', '));
+        }
+        if (mh.otherCondition) mhSummaryParts.push('<b>أخرى:</b> ' + mh.otherCondition);
+        if (mh.admission) mhSummaryParts.push('<b>دخول المستشفى:</b> ' + mh.admission);
+        if (mh.surgery) mhSummaryParts.push('<b>العمليات:</b> ' + mh.surgery);
+        if (mh.family) mhSummaryParts.push('<b>التاريخ العائلي:</b> ' + mh.family);
+        if (mh.allergy) mhSummaryParts.push('<b>حساسية الأدوية:</b> ' + mh.allergy);
+        if (mh.chronicDrugs) mhSummaryParts.push('<b>أدوية مزمنة:</b> ' + mh.chronicDrugs);
+        if (mh.smoking) mhSummaryParts.push('<b>التدخين:</b> ' + mh.smoking);
+        if (mh.alcohol) mhSummaryParts.push('<b>الكحول:</b> ' + mh.alcohol);
+        if (mh.notes) mhSummaryParts.push('<b>ملاحظات:</b> ' + mh.notes);
+
+        const mhSummaryText = mhSummaryParts.length > 0 ? mhSummaryParts.join(' | ') : 'لم يتم تسجيل تفاصيل التاريخ المرضي بعد.';
 
         let bpSys = '';
         let bpDias = '';
@@ -3732,14 +3551,14 @@ function renderVisits(visits, forceFullRender = true) {
             (visits.length > 1 ? '<button onclick="confirmDeleteVisit(' + v.visitId + ')" style="background:#fee2e2; color:#ef4444; border:none; border-radius:6px; padding:2px 8px; font-size:0.7rem; cursor:pointer;"><i class="fa-solid fa-trash"></i> Delete Visit</button>' : '') +
             '</div>' +
 
-            (cfg.medHistory ?
+            (cfg.medHistory ? 
             '<button type="button" class="btn-med-history" onclick="openMedHistoryModal(' + v.visitId + ')">' +
             '<span><i class="fa-solid fa-notes-medical" style="color:#0d9488;"></i> Medical History & Chronic Diseases</span>' +
             '<i class="fa-solid fa-chevron-right"></i>' +
             '</button>' +
             '<div class="medical-history-preview-card">' + mhSummaryText + '</div>' : '') +
 
-            (cfg.chiefComplaint ?
+            (cfg.chiefComplaint ? 
             '<div class="field-box">' +
             '<span class="field-label">Chief Complaint (الشكوى الرئيسية)</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
@@ -3750,7 +3569,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<button type="button" class="btn-live-save" id="btn-save-chiefComplaint-' + v.visitId + '" onmousedown="saveLineToDict(event, \'chiefComplaint\', ' + v.visitId + ')">Save</button>' +
             '</div></div></div>' : '') +
 
-            (cfg.historyPresentIllness ?
+            (cfg.historyPresentIllness ? 
             '<div class="field-box">' +
             '<span class="field-label">History of Present Illness - HPI (تاريخ المرض الحالي)</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
@@ -3761,7 +3580,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<button type="button" class="btn-live-save" id="btn-save-historyPresentIllness-' + v.visitId + '" onmousedown="saveLineToDict(event, \'historyPresentIllness\', ' + v.visitId + ')">Save</button>' +
             '</div></div></div>' : '') +
 
-            (cfg.reviewSystems ?
+            (cfg.reviewSystems ? 
             '<div class="field-box">' +
             '<span class="field-label">Review of Other Systems - ROS (مراجعة الأجهزة والأنظمة)</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
@@ -3772,7 +3591,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<button type="button" class="btn-live-save" id="btn-save-reviewSystems-' + v.visitId + '" onmousedown="saveLineToDict(event, \'reviewSystems\', ' + v.visitId + ')">Save</button>' +
             '</div></div></div>' : '') +
 
-            (cfg.vitals ?
+            (cfg.vitals ? 
             '<div style="margin-bottom: 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; overflow: hidden;">' +
             '<div onclick="toggleVitalsAccordion(' + v.visitId + ')" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #f0fdfa; cursor: pointer; border-bottom: 1px solid #e2e8f0;">' +
             '<div style="display: flex; align-items: center; gap: 8px;">' +
@@ -3804,7 +3623,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<div class="vital-inputs"><input type="number" value="' + (v.bmiWeight || '') + '" placeholder="70" oninput="updateVisitFieldData(' + v.visitId + ', \'bmiWeight\', this.value)"><span>kg</span></div></div>' +
             '</div></div></div></div>' : '') +
 
-            (cfg.obsGyn ?
+            (cfg.obsGyn ? 
             '<div class="group-card" style="background:#fce7f3; border-color:#f472b6; margin-bottom:12px; padding:12px;">' +
             '<span style="font-weight:800; font-size:0.85rem; color:#be185d; display:block; margin-bottom:10px;"><i class="fa-solid fa-person-pregnant"></i> تفاصيل النسائية والتوليد (Obstetrics & Gynecology)</span>' +
             '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
@@ -3816,7 +3635,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<div class="field-box" style="flex:1; margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">Abortions (A)</span><div class="input-wrapper"><input type="text" value="' + (v.obsA || '') + '" placeholder="A1" oninput="updateVisitFieldData(' + v.visitId + ', \'obsA\', this.value)" style="font-size:0.85rem;"></div></div>' +
             '</div><div class="field-box" style="margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">ملاحظات السونار والفحص</span><div class="input-wrapper"><textarea rows="2" placeholder="ملاحظات..." oninput="autoResizeTextarea(this); updateVisitFieldData(' + v.visitId + ', \'obsNotes\', this.value)" style="font-size:0.85rem;">' + (v.obsNotes || '') + '</textarea></div></div></div>' : '') +
 
-            (cfg.ortho ?
+            (cfg.ortho ? 
             '<div class="group-card" style="background:#fef3c7; border-color:#f59e0b; margin-bottom:12px; padding:12px;">' +
             '<span style="font-weight:800; font-size:0.85rem; color:#b45309; display:block; margin-bottom:10px;"><i class="fa-solid fa-bone"></i> العظام والمفاصل (Orthopedics)</span>' +
             '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
@@ -3824,7 +3643,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<div class="field-box" style="flex:1; margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">درجة الخشونة</span><div class="input-wrapper"><input type="text" value="' + (v.orthoGrade || '') + '" placeholder="Grade II" oninput="updateVisitFieldData(' + v.visitId + ', \'orthoGrade\', this.value)" style="font-size:0.85rem;"></div></div>' +
             '</div><div class="field-box" style="margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">مدى الحركة</span><div class="input-wrapper"><textarea rows="2" placeholder="ملاحظات الحركة..." oninput="autoResizeTextarea(this); updateVisitFieldData(' + v.visitId + ', \'orthoNotes\', this.value)" style="font-size:0.85rem;">' + (v.orthoNotes || '') + '</textarea></div></div></div>' : '') +
 
-            (cfg.neuro ?
+            (cfg.neuro ? 
             '<div class="group-card" style="background:#f3e8ff; border-color:#c084fc; margin-bottom:12px; padding:12px;">' +
             '<span style="font-weight:800; font-size:0.85rem; color:#7e22ce; display:block; margin-bottom:10px;"><i class="fa-solid fa-brain"></i> الجملة العصبية (Neurology)</span>' +
             '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
@@ -3832,7 +3651,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<div class="field-box" style="flex:1; margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">Cranial Nerves</span><div class="input-wrapper"><input type="text" value="' + (v.neuroNerves || '') + '" placeholder="Intact" oninput="updateVisitFieldData(' + v.visitId + ', \'neuroNerves\', this.value)" style="font-size:0.85rem;"></div></div>' +
             '</div><div class="field-box" style="margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">ملاحظات الأعصاب</span><div class="input-wrapper"><textarea rows="2" placeholder="ملاحظات..." oninput="autoResizeTextarea(this); updateVisitFieldData(' + v.visitId + ', \'neuroNotes\', this.value)" style="font-size:0.85rem;">' + (v.neuroNotes || '') + '</textarea></div></div></div>' : '') +
 
-            (cfg.peds ?
+            (cfg.peds ? 
             '<div class="group-card" style="background:#e0f2fe; border-color:#38bdf8; margin-bottom:12px; padding:12px;">' +
             '<span style="font-weight:800; font-size:0.85rem; color:#0369a1; display:block; margin-bottom:10px;"><i class="fa-solid fa-child"></i> فحص الأطفال والنمو (WHO Pediatrics)</span>' +
             '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
@@ -3847,7 +3666,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<div class="field-box" style="flex:1; margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">التغذية</span><div class="input-wrapper"><input type="text" value="' + (v.pedsFeeding || '') + '" placeholder="طبيعية" oninput="updateVisitFieldData(' + v.visitId + ', \'pedsFeeding\', this.value)" style="font-size:0.85rem;"></div></div>' +
             '</div><div class="field-box" style="margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">ملاحظات الأطفال</span><div class="input-wrapper"><textarea rows="2" placeholder="ملاحظات..." oninput="autoResizeTextarea(this); updateVisitFieldData(' + v.visitId + ', \'pedsNotes\', this.value)" style="font-size:0.85rem;">' + (v.pedsNotes || '') + '</textarea></div></div></div>' : '') +
 
-            (cfg.derm ?
+            (cfg.derm ? 
             '<div class="group-card" style="background:#ffedd5; border-color:#fb923c; margin-bottom:12px; padding:12px;">' +
             '<span style="font-weight:800; font-size:0.85rem; color:#c2410c; display:block; margin-bottom:10px;"><i class="fa-solid fa-hand-dots"></i> الجلدية والتناسلية (Dermatology)</span>' +
             '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
@@ -3855,7 +3674,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<div class="field-box" style="flex:1; margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">المكان</span><div class="input-wrapper"><input type="text" value="' + (v.dermSite || '') + '" placeholder="الوجه" oninput="updateVisitFieldData(' + v.visitId + ', \'dermSite\', this.value)" style="font-size:0.85rem;"></div></div>' +
             '</div><div class="field-box" style="margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">ملاحظات الجلدية</span><div class="input-wrapper"><textarea rows="2" placeholder="وصف الطفح..." oninput="autoResizeTextarea(this); updateVisitFieldData(' + v.visitId + ', \'dermNotes\', this.value)" style="font-size:0.85rem;">' + (v.dermNotes || '') + '</textarea></div></div></div>' : '') +
 
-            (cfg.ent ?
+            (cfg.ent ? 
             '<div class="group-card" style="background:#ecfdf5; border-color:#34d399; margin-bottom:12px; padding:12px;">' +
             '<span style="font-weight:800; font-size:0.85rem; color:#047857; display:block; margin-bottom:10px;"><i class="fa-solid fa-ear-deaf"></i> الأذن والأنف والحنجرة (ENT)</span>' +
             '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
@@ -3863,7 +3682,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<div class="field-box" style="flex:1; margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">الحلق واللوزتين</span><div class="input-wrapper"><input type="text" value="' + (v.entThroat || '') + '" placeholder="احمرار" oninput="updateVisitFieldData(' + v.visitId + ', \'entThroat\', this.value)" style="font-size:0.85rem;"></div></div>' +
             '</div><div class="field-box" style="margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">ملاحظات ENT</span><div class="input-wrapper"><textarea rows="2" placeholder="ملاحظات..." oninput="autoResizeTextarea(this); updateVisitFieldData(' + v.visitId + ', \'entNotes\', this.value)" style="font-size:0.85rem;">' + (v.entNotes || '') + '</textarea></div></div></div>' : '') +
 
-            (cfg.ophthal ?
+            (cfg.ophthal ? 
             '<div class="group-card" style="background:#e0e7ff; border-color:#818cf8; margin-bottom:12px; padding:12px;">' +
             '<span style="font-weight:800; font-size:0.85rem; color:#4338ca; display:block; margin-bottom:10px;"><i class="fa-solid fa-eye"></i> العيون (Ophthalmology)</span>' +
             '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
@@ -3871,7 +3690,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<div class="field-box" style="flex:1; margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">ضغط العين (IOP)</span><div class="input-wrapper"><input type="text" value="' + (v.ophthalIop || '') + '" placeholder="15 mmHg" oninput="updateVisitFieldData(' + v.visitId + ', \'ophthalIop\', this.value)" style="font-size:0.85rem;"></div></div>' +
             '</div><div class="field-box" style="margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">ملاحظات العيون</span><div class="input-wrapper"><textarea rows="2" placeholder="ملاحظات..." oninput="autoResizeTextarea(this); updateVisitFieldData(' + v.visitId + ', \'ophthalNotes\', this.value)" style="font-size:0.85rem;">' + (v.ophthalNotes || '') + '</textarea></div></div></div>' : '') +
 
-            (cfg.cardio ?
+            (cfg.cardio ? 
             '<div class="group-card" style="background:#fee2e2; border-color:#f87171; margin-bottom:12px; padding:12px;">' +
             '<span style="font-weight:800; font-size:0.85rem; color:#b91c1c; display:block; margin-bottom:10px;"><i class="fa-solid fa-heart-pulse"></i> القلب والشرايين (Cardiology)</span>' +
             '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
@@ -3879,7 +3698,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<div class="field-box" style="flex:1; margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">أصوات القلب</span><div class="input-wrapper"><input type="text" value="' + (v.cardioSounds || '') + '" placeholder="S1 S2 normal" oninput="updateVisitFieldData(' + v.visitId + ', \'cardioSounds\', this.value)" style="font-size:0.85rem;"></div></div>' +
             '</div><div class="field-box" style="margin-bottom:0;"><span class="field-label" style="font-size:0.75rem;">ملاحظات القلب</span><div class="input-wrapper"><textarea rows="2" placeholder="ملاحظات..." oninput="autoResizeTextarea(this); updateVisitFieldData(' + v.visitId + ', \'cardioNotes\', this.value)" style="font-size:0.85rem;">' + (v.cardioNotes || '') + '</textarea></div></div></div>' : '') +
 
-            (cfg.labs ?
+            (cfg.labs ? 
             '<div class="field-box">' +
             '<span class="field-label">Lab Tests</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
@@ -3890,7 +3709,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<button type="button" class="btn-live-save" id="btn-save-labs-' + v.visitId + '" onmousedown="saveLineToDict(event, \'labs\', ' + v.visitId + ')">Save</button>' +
             '</div></div></div>' : '') +
 
-            (cfg.scans ?
+            (cfg.scans ? 
             '<div class="field-box">' +
             '<span class="field-label">Radiology & Scans</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
@@ -3901,7 +3720,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<button type="button" class="btn-live-save" id="btn-save-scans-' + v.visitId + '" onmousedown="saveLineToDict(event, \'scans\', ' + v.visitId + ')">Save</button>' +
             '</div></div></div>' : '') +
 
-            (cfg.notes ?
+            (cfg.notes ? 
             '<div class="field-box">' +
             '<span class="field-label">Diagnosis & Notes</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
@@ -3912,7 +3731,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<button type="button" class="btn-live-save" id="btn-save-notes-' + v.visitId + '" onmousedown="saveLineToDict(event, \'notes\', ' + v.visitId + ')">Save</button>' +
             '</div></div></div>' : '') +
 
-            (cfg.rx ?
+            (cfg.rx ? 
             '<div class="field-box">' +
             '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; flex-wrap:wrap; gap:6px;">' +
             '<span class="field-label" style="margin-bottom:0;">Prescribed Medications (RX)</span>' +
@@ -3926,7 +3745,7 @@ function renderVisits(visits, forceFullRender = true) {
             '<button type="button" class="btn-live-save" id="btn-save-drugs-' + v.visitId + '" onmousedown="saveLineToDict(event, \'drugs\', ' + v.visitId + ')">Save</button>' +
             '</div></div></div>' : '') +
 
-            (cfg.attachments ?
+            (cfg.attachments ? 
             '<div class="field-box">' +
             '<span class="field-label">Attachments & Medical Reports</span>' +
             '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
@@ -3938,14 +3757,14 @@ function renderVisits(visits, forceFullRender = true) {
             '<i class="fa-solid fa-print"></i> سحب من السكانر (حاسبة)' +
             '</button>' +
             '</div>' +
-
+            
             '<div style="margin-top: 10px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; background: #ffffff;">' +
             '<div onclick="toggleMedicalReportInputs(' + v.visitId + ')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-weight: 700; color: #0d9488; font-size: 0.9rem;">' +
             '<span><i class="fa-solid fa-file-medical"></i> تقرير طبي (محفوظ تلقائياً)</span>' +
             '<i class="fa-solid fa-chevron-down" id="repChevron_' + v.visitId + '"></i>' +
             '</div>' +
             '<div id="repContainer_' + v.visitId + '" style="display: none; margin-top: 10px; border-top: 1px dashed #cbd5e1; padding-top: 10px;">' +
-
+            
             '<div class="field-box" style="margin-bottom: 8px;">' +
             '<span class="field-label">عنوان التقرير</span>' +
             '<div class="input-wrapper" style="position: relative;">' +
