@@ -166,6 +166,47 @@
             padding: 8px !important;
             border-radius: 6px;
         }
+
+        /* سطر بيانات المريض في التقرير الطبي من اليسار إلى اليمين مثل واجهة الأدوية */
+        #repDragBoxPatient {
+            direction: ltr !important;
+            text-align: left !important;
+            width: fit-content !important;
+            max-width: 480px !important;
+        }
+        #repPatientText {
+            direction: ltr !important;
+            unicode-bidi: isolate !important;
+            text-align: left !important;
+            white-space: nowrap !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+        }
+        #repPatientText .ltr-seg {
+            direction: ltr !important;
+            unicode-bidi: isolate !important;
+        }
+        #repPatientText .ar-name-seg {
+            direction: rtl !important;
+            unicode-bidi: isolate !important;
+        }
+
+        /* ضبط حجم بوكسات التقرير الطبي لتكون بحجم المحتوى بدون تمدد مبالغ فيه */
+        #medicalReportModal .draggable-box:not(#repDragBoxPatient) {
+            width: fit-content !important;
+            max-width: 480px !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 4px !important;
+        }
+        #medicalReportModal .config-mode.draggable-box:not(#repDragBoxPatient) {
+            background: rgba(255, 255, 255, 0.95) !important;
+            border: 1px dashed #0d9488 !important;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1) !important;
+            padding: 8px !important;
+        }
         
         .box-font-controls {
             display: none;
@@ -311,6 +352,12 @@
                 border: none !important;
                 box-shadow: none !important;
                 padding: 4px !important;
+            }
+
+            #repDragBoxPatient {
+                direction: ltr !important;
+                text-align: left !important;
+                width: fit-content !important;
             }
 
             .box-font-controls, 
@@ -1217,7 +1264,7 @@
         <div id="repCanvasContainer" class="rx-canvas-container" style="background:#fff; position:relative; width:540px; height:765px; margin:0 auto; overflow:hidden;">
             <img id="repBgImg" class="rx-bg-img" src="" alt="RX Template" style="display: none; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain; pointer-events:none;">
             
-            <div id="repDragBoxPatient" class="draggable-box" style="top: 140px; left: 30px; background: transparent;">
+            <div id="repDragBoxPatient" class="draggable-box" style="top: 140px; left: 30px;">
                 <div class="box-font-controls">
                     <span>خط المريض:</span>
                     <div style="display:flex; gap:3px;">
@@ -1225,10 +1272,10 @@
                         <button type="button" onclick="changeRepBoxFontSize('patient', 1)">+</button>
                     </div>
                 </div>
-                <div id="repPatientText" style="font-size: 14px; font-weight: bold; color: #b91c1c; direction: rtl; text-align: right;"></div>
+                <div id="repPatientText" style="font-size: 14px; font-weight: bold; color: #b91c1c;"></div>
             </div>
 
-            <div id="repDragBoxTitle" class="draggable-box" style="top: 200px; left: 30px; width: 480px; background: rgba(255,255,255,0.95); border: 1px solid #e2e8f0; padding: 6px; border-radius: 6px;">
+            <div id="repDragBoxTitle" class="draggable-box" style="top: 200px; left: 30px;">
                 <div class="box-font-controls" style="direction: rtl;">
                     <span>خط العنوان:</span>
                     <div style="display:flex; gap:3px;">
@@ -1239,7 +1286,7 @@
                 <div id="repTitleText" style="font-size: 16px; font-weight: 800; color: #0f172a; direction: rtl; text-align: right; font-family: 'GizaFont', sans-serif;"></div>
             </div>
 
-            <div id="repDragBoxTo" class="draggable-box" style="top: 260px; left: 30px; width: 480px; background: rgba(255,255,255,0.95); border: 1px solid #e2e8f0; padding: 6px; border-radius: 6px;">
+            <div id="repDragBoxTo" class="draggable-box" style="top: 260px; left: 30px;">
                 <div class="box-font-controls" style="direction: rtl;">
                     <span>خط الجهة الموجهة:</span>
                     <div style="display:flex; gap:3px;">
@@ -1250,7 +1297,7 @@
                 <div id="repToText" style="font-size: 15px; font-weight: 700; color: #0284c7; direction: rtl; text-align: right; font-family: 'GizaFont', sans-serif;"></div>
             </div>
 
-            <div id="repDragBoxDetails" class="draggable-box" style="top: 340px; left: 30px; width: 480px; background: rgba(255,255,255,0.95); border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px;">
+            <div id="repDragBoxDetails" class="draggable-box" style="top: 340px; left: 30px;">
                 <div class="box-font-controls" style="direction: rtl;">
                     <span>خط التفاصيل:</span>
                     <div style="display:flex; gap:3px;">
@@ -1364,6 +1411,41 @@
 <script>
 let isDesktopRepConfigMode = false;
 const REP_KEYS = ['doctor_rep_layout_desktop', 'clinic_rep_custom_layout', 'clinic_rep_layout_v1'];
+const REP_RESET_FLAG = 'clinic_rep_box_size_reset_v1';
+
+// تنظيف التخزين القديم العريض مرة واحدة فقط ليظهر البوكس بحجمه الطبيعي
+if (!localStorage.getItem(REP_RESET_FLAG)) {
+    REP_KEYS.forEach(key => localStorage.removeItem(key));
+    localStorage.setItem(REP_RESET_FLAG, 'true');
+}
+
+function normalizePatientHeaderLTR() {
+    const el = document.getElementById('repPatientText');
+    if (!el) return;
+    if (el.dataset.ltrFormatted === 'true') return;
+
+    const raw = (el.textContent || '').trim();
+    if (!raw) return;
+
+    const nameMatch = raw.match(/Name\s*:\s*([^|]+)/i);
+    const ageMatch = raw.match(/Age\s*:\s*([^|]+)/i);
+    const genderMatch = raw.match(/(Male|Female|ذكر|أنثى|انثى)/i);
+
+    if (nameMatch || ageMatch || genderMatch) {
+        const parts = [];
+        if (nameMatch) {
+            parts.push(`<span class="ltr-seg">Name:</span> <span class="ar-name-seg">${nameMatch[1].trim()}</span>`);
+        }
+        if (ageMatch) {
+            parts.push(`<span class="ltr-seg">Age: ${ageMatch[1].trim()}</span>`);
+        }
+        if (genderMatch) {
+            parts.push(`<span class="ltr-seg">${genderMatch[1].trim()}</span>`);
+        }
+        el.innerHTML = parts.join(' <span class="ltr-seg">|</span> ');
+        el.dataset.ltrFormatted = 'true';
+    }
+}
 
 function toggleRepConfigMode() {
     isDesktopRepConfigMode = !isDesktopRepConfigMode;
@@ -1403,7 +1485,6 @@ function saveRepLayoutPositions() {
         repLayoutData[box.id] = {
             top: (box.offsetTop / cHeight) * 100 + '%',
             left: (box.offsetLeft / cWidth) * 100 + '%',
-            width: (box.offsetWidth / cWidth) * 100 + '%',
             fontSize: window.getComputedStyle(box.querySelector('div:last-child') || box).fontSize
         };
     });
@@ -1428,7 +1509,6 @@ function loadSavedRepLayoutPositions() {
             if (box && data[boxId]) {
                 if (data[boxId].top) box.style.top = data[boxId].top;
                 if (data[boxId].left) box.style.left = data[boxId].left;
-                if (data[boxId].width) box.style.width = data[boxId].width;
                 if (data[boxId].fontSize) {
                     const innerDiv = box.querySelector('div:last-child');
                     if (innerDiv) innerDiv.style.fontSize = data[boxId].fontSize;
@@ -1444,9 +1524,18 @@ const oldOpenRep = window.openMedicalReportModal;
 if (typeof oldOpenRep === 'function') {
     window.openMedicalReportModal = function(visitId) {
         oldOpenRep(visitId);
-        setTimeout(loadSavedRepLayoutPositions, 50);
-        setTimeout(loadSavedRepLayoutPositions, 200);
-        setTimeout(loadSavedRepLayoutPositions, 500);
+        setTimeout(() => {
+            loadSavedRepLayoutPositions();
+            normalizePatientHeaderLTR();
+        }, 50);
+        setTimeout(() => {
+            loadSavedRepLayoutPositions();
+            normalizePatientHeaderLTR();
+        }, 200);
+        setTimeout(() => {
+            loadSavedRepLayoutPositions();
+            normalizePatientHeaderLTR();
+        }, 500);
     };
 }
 
@@ -1547,6 +1636,17 @@ function executeDeleteAttachment(patientId, visitId, attachmentIndex) {
 
 document.addEventListener('DOMContentLoaded', () => {
     loadSavedRepLayoutPositions();
+    normalizePatientHeaderLTR();
+
+    const repPatientEl = document.getElementById('repPatientText');
+    if (repPatientEl) {
+        const observer = new MutationObserver(() => {
+            repPatientEl.dataset.ltrFormatted = 'false';
+            normalizePatientHeaderLTR();
+        });
+        observer.observe(repPatientEl, { childList: true, characterData: true, subtree: true });
+    }
+
     let activeBox = null, startX = 0, startY = 0, initialLeft = 0, initialTop = 0;
     const container = document.getElementById('repCanvasContainer');
 
@@ -1578,7 +1678,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 repLayoutData[box.id] = {
                     top: (box.offsetTop / cH) * 100 + '%',
                     left: (box.offsetLeft / cW) * 100 + '%',
-                    width: (box.offsetWidth / cW) * 100 + '%',
                     fontSize: window.getComputedStyle(box.querySelector('div:last-child') || box).fontSize
                 };
             });
