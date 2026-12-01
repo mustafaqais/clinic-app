@@ -1798,7 +1798,7 @@ function openAnalyticsDashboard() {
 }
 
 // ==========================================
-// Founder Firebase Storage Monitor (Founder Only)
+// Founder Firebase Storage Monitor (Exact Paths for Clinic Master)
 // ==========================================
 function isCurrentUserFounder() {
     const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
@@ -1815,54 +1815,70 @@ function isCurrentUserFounder() {
 function updateFounderStorageVisibility() {
     const box = document.getElementById("founderStorageBox");
     if (!box) return;
-    box.style.display = isCurrentUserFounder() ? "block" : "none";
+    const isFounder = isCurrentUserFounder();
+    box.style.display = isFounder ? "block" : "none";
+    if (isFounder) {
+        calculateTotalFirebaseStorage();
+    }
 }
 
 async function calculateTotalFirebaseStorage() {
     if (!isCurrentUserFounder()) return;
 
     const resultEl = document.getElementById("firebaseStorageUsageText");
-    if (resultEl) resultEl.innerText = "⏳ جاري فحص جميع المجموعات والوثائق...";
+    const breakdownEl = document.getElementById("firebaseStorageBreakdown");
+    if (resultEl) resultEl.innerHTML = "⏳ جاري فحص المسارات الحقيقية في Firestore...";
+    if (breakdownEl) breakdownEl.innerHTML = "";
 
     try {
         const firestoreDb = (typeof db !== "undefined") ? db : (typeof firebase !== "undefined" && firebase.firestore ? firebase.firestore() : null);
         if (!firestoreDb) {
-            if (resultEl) resultEl.innerText = "⚠️ خدمة Firestore غير متاحة.";
+            if (resultEl) resultEl.innerHTML = "⚠️ خدمة Firestore غير متاحة.";
             return;
         }
 
-        let totalBytes = 0;
-        let totalDocs = 0;
-        let hierarchyCount = 0;
-        let usersDataCount = 0;
-        let patientsCount = 0;
-        let activationKeysCount = 0;
+        let hierarchyBytes = 0, hierarchyDocs = 0;
+        let usersDataBytes = 0, usersDataDocs = 0;
+        let patientsBytes = 0, patientsDocs = 0;
+        let visitsCount = 0;
+        let dictBytes = 0, dictItemsCount = 0;
+        let trashBytes = 0, trashItemsCount = 0;
         let errorsList = [];
 
         const uidSet = new Set();
 
         try {
-            const snap = await firestoreDb.collection("network_hierarchy").get();
-            snap.forEach(doc => {
-                const size = new Blob([JSON.stringify(doc.data())]).size;
-                totalBytes += size + doc.id.length + 32;
-                totalDocs++;
-                hierarchyCount++;
+            const hSnap = await firestoreDb.collection("network_hierarchy").get();
+            hSnap.forEach(doc => {
+                const d = doc.data() || {};
+                hierarchyBytes += new Blob([JSON.stringify(d)]).size + doc.id.length + 32;
+                hierarchyDocs++;
                 uidSet.add(doc.id);
-                if (doc.data() && doc.data().doctorUid) uidSet.add(doc.data().doctorUid);
+                if (d.doctorUid) uidSet.add(d.doctorUid);
             });
         } catch (e) {
             errorsList.push("network_hierarchy: " + e.message);
         }
 
         try {
-            const snap = await firestoreDb.collection("users_data").get();
-            snap.forEach(doc => {
-                const size = new Blob([JSON.stringify(doc.data())]).size;
-                totalBytes += size + doc.id.length + 32;
-                totalDocs++;
-                usersDataCount++;
+            const uSnap = await firestoreDb.collection("users_data").get();
+            uSnap.forEach(doc => {
+                const d = doc.data() || {};
+                usersDataBytes += new Blob([JSON.stringify(d)]).size + doc.id.length + 32;
+                usersDataDocs++;
                 uidSet.add(doc.id);
+
+                if (d.dictionary) {
+                    dictBytes += new Blob([JSON.stringify(d.dictionary)]).size;
+                    Object.values(d.dictionary).forEach(arr => {
+                        if (Array.isArray(arr)) dictItemsCount += arr.length;
+                    });
+                }
+
+                if (Array.isArray(d.trashBin)) {
+                    trashBytes += new Blob([JSON.stringify(d.trashBin)]).size;
+                    trashItemsCount += d.trashBin.length;
+                }
             });
         } catch (e) {
             errorsList.push("users_data: " + e.message);
@@ -1872,24 +1888,18 @@ async function calculateTotalFirebaseStorage() {
             try {
                 const pSnap = await firestoreDb.collection("users_data").doc(uid).collection("patients").get();
                 pSnap.forEach(pDoc => {
-                    const size = new Blob([JSON.stringify(pDoc.data())]).size;
-                    totalBytes += size + pDoc.id.length + 32;
-                    totalDocs++;
-                    patientsCount++;
+                    const pData = pDoc.data() || {};
+                    patientsBytes += new Blob([JSON.stringify(pData)]).size + pDoc.id.length + 32;
+                    patientsDocs++;
+                    if (Array.isArray(pData.visits)) {
+                        visitsCount += pData.visits.length;
+                    }
                 });
             } catch (e) {}
         }
 
-        try {
-            const kSnap = await firestoreDb.collection("activation_keys").get();
-            kSnap.forEach(kDoc => {
-                const size = new Blob([JSON.stringify(kDoc.data())]).size;
-                totalBytes += size + kDoc.id.length + 32;
-                totalDocs++;
-                activationKeysCount++;
-            });
-        } catch (e) {}
-
+        const totalBytes = hierarchyBytes + usersDataBytes + patientsBytes;
+        const totalDocs = hierarchyDocs + usersDataDocs + patientsDocs;
         const usedMBNum = totalBytes / (1024 * 1024);
         const usedMB = usedMBNum.toFixed(4);
         const usedKB = (totalBytes / 1024).toFixed(1);
@@ -1898,22 +1908,46 @@ async function calculateTotalFirebaseStorage() {
 
         if (resultEl) {
             resultEl.innerHTML = `
-                <div style="margin-bottom:6px;">
-                    <b>${usedMB} MB</b> (${usedKB} KB) من أصل <b>1024 MB</b> (<b>${percent}%</b>)
-                </div>
-                <div style="font-size:0.78rem; color:#1e293b; line-height:1.7; background:#ffffff; padding:8px; border-radius:8px; border:1px solid #cbd5e1; text-align:right;">
-                    • إجمالي الوثائق المفحوصة: <b>${totalDocs}</b><br>
-                    • المشتركون / الحسابات (network_hierarchy): <b>${hierarchyCount}</b><br>
-                    • بيانات العيادات (users_data): <b>${usersDataCount}</b><br>
-                    • سجلات المرضى (patients): <b>${patientsCount}</b><br>
-                    • أكواد التفعيل (activation_keys): <b>${activationKeysCount}</b>
-                </div>
-                ${errorsList.length > 0 ? `<div style="font-size:0.72rem; color:#b91c1c; margin-top:6px;">⚠️ ملاحظة: ${errorsList.join(" | ")}</div>` : ""}
+                <b>${usedMB} MB</b> (${usedKB} KB) من أصل <b>${freeLimitMB} MB</b> (<b>${percent}%</b>)
+                <br><span style="font-size:0.75rem; color:#64748b;">إجمالي الوثائق المفحوصة: <b>${totalDocs}</b> | إجمالي الزيارات المسجلة: <b>${visitsCount}</b></span>
+                ${errorsList.length > 0 ? `<div style="font-size:0.72rem; color:#b91c1c; margin-top:4px;">⚠️ ${errorsList.join(" | ")}</div>` : ""}
             `;
+        }
+
+        if (breakdownEl) {
+            const rows = [
+                {
+                    label: "سجلات المرضى والزيارات (users_data/.../patients)",
+                    meta: `${(patientsBytes / (1024 * 1024)).toFixed(4)} MB (${patientsDocs} مريض / ${visitsCount} زيارة)`
+                },
+                {
+                    label: "بيانات العيادات والإعدادات (users_data)",
+                    meta: `${(usersDataBytes / (1024 * 1024)).toFixed(4)} MB (${usersDataDocs} عيادة)`
+                },
+                {
+                    label: "المشتركون والحسابات (network_hierarchy)",
+                    meta: `${(hierarchyBytes / (1024 * 1024)).toFixed(4)} MB (${hierarchyDocs} حساب)`
+                },
+                {
+                    label: "القاموس الطبي المضمّن (dictionary)",
+                    meta: `${(dictBytes / 1024).toFixed(1)} KB (${dictItemsCount} مصطلح)`
+                },
+                {
+                    label: "سلة المحذوفات المضمّنة (trashBin)",
+                    meta: `${(trashBytes / 1024).toFixed(1)} KB (${trashItemsCount} عنصر)`
+                }
+            ];
+
+            breakdownEl.innerHTML = rows.map(r => `
+                <div class="storage-col-row">
+                    <span><b>${r.label}</b></span>
+                    <span class="storage-col-meta">${r.meta}</span>
+                </div>
+            `).join("");
         }
     } catch (error) {
         if (resultEl) {
-            resultEl.innerText = "⚠️ تعذر حساب المساحة: " + error.message;
+            resultEl.innerHTML = "⚠️ تعذر حساب المساحة: " + error.message;
         }
         console.error(error);
     }
