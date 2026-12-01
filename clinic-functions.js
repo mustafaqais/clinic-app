@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.85 - Fixed Medical History Labels & Grid)
+// Clinic Master System - Complete, Unified & Updated Script (v17.85 - Fixed Medical History Labels & Grid + Founder Storage)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -536,11 +536,12 @@ window.addEventListener("DOMContentLoaded", () => {
                 }, err => console.log("Real-time listener error:", err));
 
             const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
-            if (user.email && user.email.toLowerCase() === founderMail) {
+            if (user.email && (user.email.toLowerCase() === founderMail || user.email.toLowerCase() === "qqasim714@gmail.com")) {
                 setupFounderInterfaceAfterAuth();
             } else {
                 checkUserSubscriptionStatus(user.uid, isUserSecretary);
             }
+            updateFounderStorageVisibility();
         } else {
             if (patientsListenerUnsubscribe) patientsListenerUnsubscribe();
             currentUserId = null;
@@ -550,6 +551,7 @@ window.addEventListener("DOMContentLoaded", () => {
             if (activScreen) activScreen.style.display = 'none';
             if (appCont) appCont.style.display = 'none';
             if (authScreen) authScreen.style.display = 'flex';
+            updateFounderStorageVisibility();
         }
     });
 
@@ -656,6 +658,7 @@ function setupFounderInterfaceAfterAuth() {
 
     restorePreviousScreenState();
     checkMandatoryMonthlyBackup();
+    updateFounderStorageVisibility();
 }
 
 function setupClientInterfaceAfterAuth(expiryDateIso, isSecretary = false) {
@@ -709,6 +712,7 @@ function setupClientInterfaceAfterAuth(expiryDateIso, isSecretary = false) {
     if (!isSecretary) {
         checkMandatoryMonthlyBackup();
     }
+    updateFounderStorageVisibility();
 }
 
 function checkMandatoryMonthlyBackup() {
@@ -915,7 +919,7 @@ async function handleAuthSubmit() {
                     console.log("Error:", err);
                 }
 
-                if (finalEmail.toLowerCase() === founderMail) {
+                if (finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com") {
                     const expiryDate = new Date();
                     expiryDate.setFullYear(expiryDate.getFullYear() + 10);
                     localStorage.setItem('sub_expiry_' + res.user.uid, expiryDate.toISOString());
@@ -980,7 +984,7 @@ async function handleAuthSubmit() {
                     isUserSecretary = true;
                     applySecretaryUIVisibility();
                     restorePreviousScreenState();
-                } else if (loginEmail.toLowerCase() === founderMail) {
+                } else if (loginEmail.toLowerCase() === founderMail || loginEmail.toLowerCase() === "qqasim714@gmail.com") {
                     setupFounderInterfaceAfterAuth();
                 } else {
                     checkUserSubscriptionStatus(res.user.uid, false);
@@ -1506,7 +1510,7 @@ function openNetworkHierarchy() {
             const userEmail = data.email || data.secretaryEmail || 'مستخدم';
             const currentDocName = data.doctorName || 'غير مسجل';
             const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
-            const isFounder = userEmail.toLowerCase() === founderMail;
+            const isFounder = userEmail.toLowerCase() === founderMail || userEmail.toLowerCase() === "qqasim714@gmail.com";
 
             if (data.role === 'Secretary Node') return;
 
@@ -1721,6 +1725,7 @@ async function executeFounderDeleteAccount() {
 
 function openAnalyticsDashboard() {
     navigateTo('analyticsScreen', 'Clinic Analytics', 'Smart performance');
+    updateFounderStorageVisibility();
 
     const totalPatients = patients.length;
     let todayVisitsCount = 0;
@@ -1771,6 +1776,91 @@ function openAnalyticsDashboard() {
             '<span style="background:#ccfbf1; color:#0f766e; padding:2px 8px; border-radius:6px; font-size:0.75rem;">' + count + ' times</span>' +
             '</div>'
         ).join('');
+}
+
+// ==========================================
+// Founder Firebase Storage Monitor (Founder Only)
+// ==========================================
+function isCurrentUserFounder() {
+    const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
+    let email = "";
+    if (typeof auth !== "undefined" && auth && auth.currentUser && auth.currentUser.email) {
+        email = auth.currentUser.email;
+    } else if (typeof firebase !== "undefined" && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.email) {
+        email = firebase.auth().currentUser.email;
+    }
+    const cleanEmail = String(email).trim().toLowerCase();
+    return cleanEmail === founderMail || cleanEmail === "qqasim714@gmail.com";
+}
+
+function updateFounderStorageVisibility() {
+    const box = document.getElementById("founderStorageBox");
+    if (!box) return;
+    box.style.display = isCurrentUserFounder() ? "block" : "none";
+}
+
+async function calculateTotalFirebaseStorage() {
+    if (!isCurrentUserFounder()) return;
+
+    const resultEl = document.getElementById("firebaseStorageUsageText");
+    if (resultEl) resultEl.innerText = "⏳ جاري فحص جميع الحسابات والمرضى في السحابة...";
+
+    try {
+        if (typeof db === "undefined" && (typeof firebase === "undefined" || !firebase.firestore)) {
+            if (resultEl) resultEl.innerText = "⚠️ خدمة Firestore غير متاحة.";
+            return;
+        }
+
+        const firestoreDb = (typeof db !== "undefined") ? db : firebase.firestore();
+        let totalBytes = 0;
+        let totalDocs = 0;
+        let totalPatientsCount = 0;
+
+        // 1. فحص بيانات المشتركين في network_hierarchy
+        const hierarchySnap = await firestoreDb.collection('network_hierarchy').get();
+        const uidSet = new Set();
+        hierarchySnap.forEach(doc => {
+            const jsonSize = new Blob([JSON.stringify(doc.data())]).size;
+            totalBytes += jsonSize + doc.id.length + 32;
+            totalDocs++;
+            uidSet.add(doc.id);
+        });
+
+        // 2. فحص بيانات كل عيادة في users_data والمجموعة الفرعية patients
+        const usersDataSnap = await firestoreDb.collection('users_data').get();
+        usersDataSnap.forEach(doc => {
+            const jsonSize = new Blob([JSON.stringify(doc.data())]).size;
+            totalBytes += jsonSize + doc.id.length + 32;
+            totalDocs++;
+            uidSet.add(doc.id);
+        });
+
+        for (const uid of uidSet) {
+            try {
+                const patientsSnap = await firestoreDb.collection('users_data').doc(uid).collection('patients').get();
+                patientsSnap.forEach(pDoc => {
+                    const jsonSize = new Blob([JSON.stringify(pDoc.data())]).size;
+                    totalBytes += jsonSize + pDoc.id.length + 32;
+                    totalDocs++;
+                    totalPatientsCount++;
+                });
+            } catch (e) {}
+        }
+
+        const usedMB = (totalBytes / (1024 * 1024)).toFixed(2);
+        const freeLimitMB = 1024;
+        const percent = ((usedMB / freeLimitMB) * 100).toFixed(2);
+
+        if (resultEl) {
+            resultEl.innerHTML = `
+                <b>${usedMB} MB</b> من أصل <b>1024 MB</b> (${percent}%)
+                <br><span style="font-size:0.75rem; color:#64748b;">إجمالي الوثائق المفحوصة: ${totalDocs} (تشمل ${totalPatientsCount} سجل مريض)</span>
+            `;
+        }
+    } catch (error) {
+        if (resultEl) resultEl.innerText = "⚠️ تعذر حساب المساحة حالياً: " + error.message;
+        console.error(error);
+    }
 }
 
 function openBmiCalculator(visitId) {
