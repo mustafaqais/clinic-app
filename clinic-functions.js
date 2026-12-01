@@ -737,11 +737,30 @@ function executeMandatoryBackup() {
 }
 
 function openSupportModal() {
-    if (typeof window.openSupportModal === 'function') {
-        window.openSupportModal();
-    } else {
-        alert('يرجى التواصل مع إدارة النظام (المؤسس) لتجديد الاشتراك وتفعيل حسابك.');
-    }
+    const whatsappPhone = "9647739114548";
+    const telegramUsername = "AAAAMQ";
+    const customMessage = encodeURIComponent("السلام عليكم ورحمة الله مصطفى قيس هل يمكن التواصل معك بخصوص تطبيق عيادتي");
+
+    let existingModal = document.getElementById('supportCustomModal');
+    if (existingModal) existingModal.remove();
+
+    const modalDiv = document.createElement('div');
+    modalDiv.id = 'supportCustomModal';
+    modalDiv.style.cssText = "position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; z-index:99995;";
+    modalDiv.innerHTML = `
+        <div style="background:#ffffff; padding:20px; border-radius:16px; width:90%; max-width:350px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.2); font-family:'El Messiri', sans-serif;">
+            <div style="font-size:1.2rem; font-weight:800; color:#0f172a; margin-bottom:8px;"><i class="fa-solid fa-headset" style="color:#0284c7;"></i> الدعم الفني لنظام العيادة</div>
+            <p style="font-size:0.82rem; color:#64748b; margin-bottom:16px;">اختر وسيلة التواصل المفضلة لديك:</p>
+            <a href="https://wa.me/${whatsappPhone}?text=${customMessage}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:8px; background:#25d366; color:white; padding:10px; border-radius:10px; text-decoration:none; font-weight:700; margin-bottom:10px; font-size:0.9rem;">
+                <i class="fa-brands fa-whatsapp" style="font-size:1.2rem;"></i> مراسلة عبر الواتساب
+            </a>
+            <a href="https://t.me/${telegramUsername}?text=${customMessage}" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:8px; background:#229ed9; color:white; padding:10px; border-radius:10px; text-decoration:none; font-weight:700; margin-bottom:14px; font-size:0.9rem;">
+                <i class="fa-brands fa-telegram" style="font-size:1.2rem;"></i> مراسلة عبر التليجرام
+            </a>
+            <button onclick="document.getElementById('supportCustomModal').remove()" style="background:#64748b; color:white; border:none; border-radius:8px; padding:6px 16px; font-size:0.8rem; cursor:pointer; font-weight:700;">إغلاق</button>
+        </div>
+    `;
+    document.body.appendChild(modalDiv);
 }
 
 function closeSupportModal() {
@@ -1059,11 +1078,11 @@ function calculateVisitChildGrowth(visitId) {
 
     if (!isNaN(height)) {
         if (height < expectedHeight * 0.88) {
-            weightStatus = 'قصر قامة / تقزم محتمل (< P3)';
-            weightColor = '#b91c1c';
+            heightStatus = 'قصر قامة / تقزم محتمل (< P3)';
+            heightColor = '#b91c1c';
         } else if (height > expectedHeight * 1.12) {
-            weightStatus = 'طول أعلى من المعدل';
-            weightColor = '#0284c7';
+            heightStatus = 'طول أعلى من المعدل';
+            heightColor = '#0284c7';
         }
     }
 
@@ -1524,7 +1543,7 @@ function openNetworkHierarchy() {
             let actionsHtml = '';
             if (!isFounder) {
                 actionsHtml = `
-                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; border-top:1px dashed #cbd5e1; pt:8px;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; border-top:1px dashed #cbd5e1; padding-top:8px;">
                         <button type="button" onclick="founderExtendSubscription('${nodeUid}', 7)" style="background:#e0f2fe; color:#0369a1; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-plus"></i> أسبوع (7 أيام)</button>
                         <button type="button" onclick="founderExtendSubscription('${nodeUid}', 14)" style="background:#ccfbf1; color:#0f766e; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-plus"></i> أسبوعين (14 يوم)</button>
                         <button type="button" onclick="founderExtendSubscription('${nodeUid}', 365)" style="background:#fef3c7; color:#d97706; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-calendar-days"></i> سنة (365 يوم)</button>
@@ -1803,62 +1822,99 @@ async function calculateTotalFirebaseStorage() {
     if (!isCurrentUserFounder()) return;
 
     const resultEl = document.getElementById("firebaseStorageUsageText");
-    if (resultEl) resultEl.innerText = "⏳ جاري فحص جميع الحسابات والمرضى في السحابة...";
+    if (resultEl) resultEl.innerText = "⏳ جاري فحص جميع المجموعات والوثائق...";
 
     try {
-        if (typeof db === "undefined" && (typeof firebase === "undefined" || !firebase.firestore)) {
+        const firestoreDb = (typeof db !== "undefined") ? db : (typeof firebase !== "undefined" && firebase.firestore ? firebase.firestore() : null);
+        if (!firestoreDb) {
             if (resultEl) resultEl.innerText = "⚠️ خدمة Firestore غير متاحة.";
             return;
         }
 
-        const firestoreDb = (typeof db !== "undefined") ? db : firebase.firestore();
         let totalBytes = 0;
         let totalDocs = 0;
-        let totalPatientsCount = 0;
+        let hierarchyCount = 0;
+        let usersDataCount = 0;
+        let patientsCount = 0;
+        let activationKeysCount = 0;
+        let errorsList = [];
 
-        // 1. فحص بيانات المشتركين في network_hierarchy
-        const hierarchySnap = await firestoreDb.collection('network_hierarchy').get();
         const uidSet = new Set();
-        hierarchySnap.forEach(doc => {
-            const jsonSize = new Blob([JSON.stringify(doc.data())]).size;
-            totalBytes += jsonSize + doc.id.length + 32;
-            totalDocs++;
-            uidSet.add(doc.id);
-        });
 
-        // 2. فحص بيانات كل عيادة في users_data والمجموعة الفرعية patients
-        const usersDataSnap = await firestoreDb.collection('users_data').get();
-        usersDataSnap.forEach(doc => {
-            const jsonSize = new Blob([JSON.stringify(doc.data())]).size;
-            totalBytes += jsonSize + doc.id.length + 32;
-            totalDocs++;
-            uidSet.add(doc.id);
-        });
+        try {
+            const snap = await firestoreDb.collection("network_hierarchy").get();
+            snap.forEach(doc => {
+                const size = new Blob([JSON.stringify(doc.data())]).size;
+                totalBytes += size + doc.id.length + 32;
+                totalDocs++;
+                hierarchyCount++;
+                uidSet.add(doc.id);
+                if (doc.data() && doc.data().doctorUid) uidSet.add(doc.data().doctorUid);
+            });
+        } catch (e) {
+            errorsList.push("network_hierarchy: " + e.message);
+        }
+
+        try {
+            const snap = await firestoreDb.collection("users_data").get();
+            snap.forEach(doc => {
+                const size = new Blob([JSON.stringify(doc.data())]).size;
+                totalBytes += size + doc.id.length + 32;
+                totalDocs++;
+                usersDataCount++;
+                uidSet.add(doc.id);
+            });
+        } catch (e) {
+            errorsList.push("users_data: " + e.message);
+        }
 
         for (const uid of uidSet) {
             try {
-                const patientsSnap = await firestoreDb.collection('users_data').doc(uid).collection('patients').get();
-                patientsSnap.forEach(pDoc => {
-                    const jsonSize = new Blob([JSON.stringify(pDoc.data())]).size;
-                    totalBytes += jsonSize + pDoc.id.length + 32;
+                const pSnap = await firestoreDb.collection("users_data").doc(uid).collection("patients").get();
+                pSnap.forEach(pDoc => {
+                    const size = new Blob([JSON.stringify(pDoc.data())]).size;
+                    totalBytes += size + pDoc.id.length + 32;
                     totalDocs++;
-                    totalPatientsCount++;
+                    patientsCount++;
                 });
             } catch (e) {}
         }
 
-        const usedMB = (totalBytes / (1024 * 1024)).toFixed(2);
+        try {
+            const kSnap = await firestoreDb.collection("activation_keys").get();
+            kSnap.forEach(kDoc => {
+                const size = new Blob([JSON.stringify(kDoc.data())]).size;
+                totalBytes += size + kDoc.id.length + 32;
+                totalDocs++;
+                activationKeysCount++;
+            });
+        } catch (e) {}
+
+        const usedMBNum = totalBytes / (1024 * 1024);
+        const usedMB = usedMBNum.toFixed(4);
+        const usedKB = (totalBytes / 1024).toFixed(1);
         const freeLimitMB = 1024;
-        const percent = ((usedMB / freeLimitMB) * 100).toFixed(2);
+        const percent = ((usedMBNum / freeLimitMB) * 100).toFixed(4);
 
         if (resultEl) {
             resultEl.innerHTML = `
-                <b>${usedMB} MB</b> من أصل <b>1024 MB</b> (${percent}%)
-                <br><span style="font-size:0.75rem; color:#64748b;">إجمالي الوثائق المفحوصة: ${totalDocs} (تشمل ${totalPatientsCount} سجل مريض)</span>
+                <div style="margin-bottom:6px;">
+                    <b>${usedMB} MB</b> (${usedKB} KB) من أصل <b>1024 MB</b> (<b>${percent}%</b>)
+                </div>
+                <div style="font-size:0.78rem; color:#1e293b; line-height:1.7; background:#ffffff; padding:8px; border-radius:8px; border:1px solid #cbd5e1; text-align:right;">
+                    • إجمالي الوثائق المفحوصة: <b>${totalDocs}</b><br>
+                    • المشتركون / الحسابات (network_hierarchy): <b>${hierarchyCount}</b><br>
+                    • بيانات العيادات (users_data): <b>${usersDataCount}</b><br>
+                    • سجلات المرضى (patients): <b>${patientsCount}</b><br>
+                    • أكواد التفعيل (activation_keys): <b>${activationKeysCount}</b>
+                </div>
+                ${errorsList.length > 0 ? `<div style="font-size:0.72rem; color:#b91c1c; margin-top:6px;">⚠️ ملاحظة: ${errorsList.join(" | ")}</div>` : ""}
             `;
         }
     } catch (error) {
-        if (resultEl) resultEl.innerText = "⚠️ تعذر حساب المساحة حالياً: " + error.message;
+        if (resultEl) {
+            resultEl.innerText = "⚠️ تعذر حساب المساحة: " + error.message;
+        }
         console.error(error);
     }
 }
