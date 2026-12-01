@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Clinic Master System - Cloud Ultimate Edition v17.81</title>
+    <title>Clinic Master System - Cloud Ultimate Edition v17.85</title>
     
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
@@ -192,6 +192,31 @@
             font-weight: bold;
             cursor: pointer;
             font-size: 0.75rem;
+        }
+
+        .storage-breakdown-list {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            text-align: right;
+            direction: rtl;
+        }
+        .storage-col-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #ffffff;
+            border: 1px solid #ccfbf1;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 0.78rem;
+            color: #0f172a;
+        }
+        .storage-col-meta {
+            font-size: 0.72rem;
+            color: #0f766e;
+            font-weight: 700;
         }
 
         @media screen and (max-width: 600px) {
@@ -750,8 +775,9 @@
                         <i class="fa-solid fa-hard-drive" style="color:#0d9488;"></i> استهلاك ذاكرة الفايربيس (للمؤسس فقط)
                     </div>
                     <div id="firebaseStorageUsageText" style="font-size:0.85rem; color:#334155; margin-bottom:10px;">
-                        اضغط على الزر لحساب الحجم التقريبي للبيانات المخزّنة.
+                        جاري تجهيز فحص المساحة...
                     </div>
+                    <div id="firebaseStorageBreakdown" class="storage-breakdown-list" style="margin-bottom: 12px;"></div>
                     <button type="button" class="btn-main" onclick="calculateTotalFirebaseStorage()" style="background:#0d9488;">
                         <i class="fa-solid fa-rotate"></i> تحديث فحص المساحة
                     </button>
@@ -961,7 +987,7 @@
             </div>
         </div>
 
-        <div class="footer" id="footerText">Clinic Master Network v17.81</div>
+        <div class="footer" id="footerText">Clinic Master Network v17.85</div>
     </div>
 </div>
 
@@ -1301,8 +1327,8 @@
 </div>
 
 <script src="config.js"></script>
-<script src="clinic-functions.js?v=17.81"></script>
-<script src="print-core.js"></script>
+<script src="clinic-functions.js?v=17.85"></script>
+<script src="print-core.js?v=17.85"></script>
 
 <script>
     if (typeof window.handleAuthSubmit !== 'function') {
@@ -1632,9 +1658,19 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
-<!-- دالة استهلاك ذاكرة الفايربيس الخاصة بالمؤسس فقط -->
+<!-- دالة استهلاك ذاكرة الفايربيس التفصيلية الخاصة بالمؤسس فقط -->
 <script>
 const FOUNDER_EMAILS = ["musqaqa009@gmail.com"];
+const STORAGE_COLLECTIONS = [
+    { key: "patients", label: "المرضى (patients)" },
+    { key: "visits", label: "الزيارات (visits)" },
+    { key: "users", label: "المستخدمون (users)" },
+    { key: "clinics", label: "العيادات (clinics)" },
+    { key: "settings", label: "الإعدادات (settings)" },
+    { key: "dictionary", label: "القاموس الطبي (dictionary)" },
+    { key: "trash", label: "سلة المحذوفات (trash)" },
+    { key: "activation_codes", label: "أكواد التفعيل (activation_codes)" }
+];
 
 function isCurrentUserFounder() {
     let email = "";
@@ -1649,35 +1685,55 @@ function isCurrentUserFounder() {
 function updateFounderStorageVisibility() {
     const box = document.getElementById("founderStorageBox");
     if (!box) return;
-    box.style.display = isCurrentUserFounder() ? "block" : "none";
+    const isFounder = isCurrentUserFounder();
+    box.style.display = isFounder ? "block" : "none";
+    if (isFounder) {
+        calculateTotalFirebaseStorage();
+    }
 }
 
 async function calculateTotalFirebaseStorage() {
     if (!isCurrentUserFounder()) return;
 
     const resultEl = document.getElementById("firebaseStorageUsageText");
-    if (resultEl) resultEl.innerText = "⏳ جاري الحساب...";
+    const breakdownEl = document.getElementById("firebaseStorageBreakdown");
+    if (resultEl) resultEl.innerHTML = "⏳ جاري حساب المساحة وتفصيل المجموعات...";
+    if (breakdownEl) breakdownEl.innerHTML = "";
 
     try {
         if (typeof firebase === "undefined" || !firebase.firestore) {
-            if (resultEl) resultEl.innerText = "⚠️ خدمة Firestore غير متاحة.";
+            if (resultEl) resultEl.innerHTML = "⚠️ خدمة Firestore غير متاحة.";
             return;
         }
 
         const db = firebase.firestore();
-        const collections = ["patients", "users", "clinics", "settings", "dictionary"];
         let totalBytes = 0;
         let totalDocs = 0;
+        const rowsHtml = [];
 
-        for (const colName of collections) {
+        for (const col of STORAGE_COLLECTIONS) {
+            let colBytes = 0;
+            let colDocs = 0;
             try {
-                const snap = await db.collection(colName).get();
+                const snap = await db.collection(col.key).get();
                 snap.forEach(doc => {
                     const jsonSize = new Blob([JSON.stringify(doc.data())]).size;
-                    totalBytes += jsonSize + doc.id.length + 32;
-                    totalDocs++;
+                    const docBytes = jsonSize + doc.id.length + 32;
+                    colBytes += docBytes;
+                    colDocs++;
                 });
             } catch (e) {}
+
+            totalBytes += colBytes;
+            totalDocs += colDocs;
+
+            const colMB = (colBytes / (1024 * 1024)).toFixed(3);
+            rowsHtml.push(`
+                <div class="storage-col-row">
+                    <span><b>${col.label}</b></span>
+                    <span class="storage-col-meta">${colMB} MB (${colDocs} وثيقة)</span>
+                </div>
+            `);
         }
 
         const usedMB = (totalBytes / (1024 * 1024)).toFixed(2);
@@ -1686,12 +1742,15 @@ async function calculateTotalFirebaseStorage() {
 
         if (resultEl) {
             resultEl.innerHTML = `
-                <b>${usedMB} MB</b> من أصل <b>1024 MB</b> (${percent}%)
+                <b>${usedMB} MB</b> من أصل <b>${freeLimitMB} MB</b> (${percent}%)
                 <br><span style="font-size:0.75rem; color:#64748b;">إجمالي الوثائق المفحوصة: ${totalDocs}</span>
             `;
         }
+        if (breakdownEl) {
+            breakdownEl.innerHTML = rowsHtml.join("");
+        }
     } catch (error) {
-        if (resultEl) resultEl.innerText = "⚠️ تعذر حساب المساحة حالياً.";
+        if (resultEl) resultEl.innerHTML = "⚠️ تعذر حساب المساحة حالياً.";
         console.error(error);
     }
 }
@@ -1703,14 +1762,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const analyticsCard = document.getElementById("cardAnalytics");
     if (analyticsCard) {
         analyticsCard.addEventListener("click", () => {
-            setTimeout(updateFounderStorageVisibility, 100);
+            setTimeout(updateFounderStorageVisibility, 120);
         });
     }
 
     const analyticsScreen = document.getElementById("analyticsScreen");
     if (analyticsScreen && typeof MutationObserver !== "undefined") {
         const observer = new MutationObserver(() => {
-            updateFounderStorageVisibility();
+            if (analyticsScreen.style.display !== "none") {
+                updateFounderStorageVisibility();
+            }
         });
         observer.observe(analyticsScreen, { attributes: true, attributeFilter: ["style", "class"] });
     }
