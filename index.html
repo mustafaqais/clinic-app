@@ -1634,7 +1634,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 <!-- دالة استهلاك ذاكرة الفايربيس الخاصة بالمؤسس فقط -->
 <script>
-const FOUNDER_EMAILS = ["qqasim714@gmail.com"];
+const FOUNDER_EMAILS = ["musqaqa009@gmail.com"];
 
 function isCurrentUserFounder() {
     let email = "";
@@ -1697,7 +1697,24 @@ async function calculateTotalFirebaseStorage() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    updateFounderStorageVisibility();
     setTimeout(updateFounderStorageVisibility, 500);
+
+    const analyticsCard = document.getElementById("cardAnalytics");
+    if (analyticsCard) {
+        analyticsCard.addEventListener("click", () => {
+            setTimeout(updateFounderStorageVisibility, 100);
+        });
+    }
+
+    const analyticsScreen = document.getElementById("analyticsScreen");
+    if (analyticsScreen && typeof MutationObserver !== "undefined") {
+        const observer = new MutationObserver(() => {
+            updateFounderStorageVisibility();
+        });
+        observer.observe(analyticsScreen, { attributes: true, attributeFilter: ["style", "class"] });
+    }
+
     if (typeof firebase !== "undefined" && firebase.auth) {
         firebase.auth().onAuthStateChanged(() => {
             updateFounderStorageVisibility();
