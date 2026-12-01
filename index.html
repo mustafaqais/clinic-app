@@ -743,6 +743,19 @@
                     </div>
                     <div id="topDrugsList" style="display:flex; flex-direction:column; gap:6px;"></div>
                 </div>
+
+                <!-- صندوق استهلاك ذاكرة الفايربيس - يظهر للمؤسس فقط -->
+                <div id="founderStorageBox" class="group-card" style="display: none; border-color: #0d9488; background: #f0fdfa;">
+                    <div style="font-family:'El Messiri',serif; font-size:1.05rem; font-weight:700; color:#0f172a; margin-bottom:8px;">
+                        <i class="fa-solid fa-hard-drive" style="color:#0d9488;"></i> استهلاك ذاكرة الفايربيس (للمؤسس فقط)
+                    </div>
+                    <div id="firebaseStorageUsageText" style="font-size:0.85rem; color:#334155; margin-bottom:10px;">
+                        اضغط على الزر لحساب الحجم التقريبي للبيانات المخزّنة.
+                    </div>
+                    <button type="button" class="btn-main" onclick="calculateTotalFirebaseStorage()" style="background:#0d9488;">
+                        <i class="fa-solid fa-rotate"></i> تحديث فحص المساحة
+                    </button>
+                </div>
             </div>
 
             <div id="addPatientScreen" style="display: none;">
@@ -1617,6 +1630,89 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('mouseup', endDrag);
     document.addEventListener('touchend', endDrag);
 });
+</script>
+
+<!-- دالة استهلاك ذاكرة الفايربيس الخاصة بالمؤسس فقط -->
+<script>
+const FOUNDER_EMAILS = ["qqasim714@gmail.com"];
+
+function isCurrentUserFounder() {
+    let email = "";
+    if (typeof firebase !== "undefined" && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.email) {
+        email = firebase.auth().currentUser.email;
+    } else if (typeof currentUser !== "undefined" && currentUser && currentUser.email) {
+        email = currentUser.email;
+    }
+    return FOUNDER_EMAILS.includes(String(email).trim().toLowerCase());
+}
+
+function updateFounderStorageVisibility() {
+    const box = document.getElementById("founderStorageBox");
+    if (!box) return;
+    box.style.display = isCurrentUserFounder() ? "block" : "none";
+}
+
+async function calculateTotalFirebaseStorage() {
+    if (!isCurrentUserFounder()) return;
+
+    const resultEl = document.getElementById("firebaseStorageUsageText");
+    if (resultEl) resultEl.innerText = "⏳ جاري الحساب...";
+
+    try {
+        if (typeof firebase === "undefined" || !firebase.firestore) {
+            if (resultEl) resultEl.innerText = "⚠️ خدمة Firestore غير متاحة.";
+            return;
+        }
+
+        const db = firebase.firestore();
+        const collections = ["patients", "users", "clinics", "settings", "dictionary"];
+        let totalBytes = 0;
+        let totalDocs = 0;
+
+        for (const colName of collections) {
+            try {
+                const snap = await db.collection(colName).get();
+                snap.forEach(doc => {
+                    const jsonSize = new Blob([JSON.stringify(doc.data())]).size;
+                    totalBytes += jsonSize + doc.id.length + 32;
+                    totalDocs++;
+                });
+            } catch (e) {}
+        }
+
+        const usedMB = (totalBytes / (1024 * 1024)).toFixed(2);
+        const freeLimitMB = 1024;
+        const percent = ((usedMB / freeLimitMB) * 100).toFixed(2);
+
+        if (resultEl) {
+            resultEl.innerHTML = `
+                <b>${usedMB} MB</b> من أصل <b>1024 MB</b> (${percent}%)
+                <br><span style="font-size:0.75rem; color:#64748b;">إجمالي الوثائق المفحوصة: ${totalDocs}</span>
+            `;
+        }
+    } catch (error) {
+        if (resultEl) resultEl.innerText = "⚠️ تعذر حساب المساحة حالياً.";
+        console.error(error);
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(updateFounderStorageVisibility, 500);
+    if (typeof firebase !== "undefined" && firebase.auth) {
+        firebase.auth().onAuthStateChanged(() => {
+            updateFounderStorageVisibility();
+        });
+    }
+});
+
+const _origOpenAnalyticsDashboard = window.openAnalyticsDashboard;
+if (typeof _origOpenAnalyticsDashboard === "function") {
+    window.openAnalyticsDashboard = function(...args) {
+        const res = _origOpenAnalyticsDashboard.apply(this, args);
+        updateFounderStorageVisibility();
+        return res;
+    };
+}
 </script>
 
 </body>
