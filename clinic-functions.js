@@ -1,10 +1,14 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.85 - Fixed Medical History Labels & Grid + Founder Storage)
+// Clinic Master System - Complete, Unified & Updated Script (v17.85 - Fixed Medical History Labels & Grid + Founder Storage + Doctor Avatar Sync)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
 window.targetNodeUidToDelete = window.targetNodeUidToDelete || null;
 window.targetNodeEmailToDelete = window.targetNodeEmailToDelete || null;
+window.targetNodeUidForAvatar = window.targetNodeUidForAvatar || null;
+window.targetNodeEmailForAvatar = window.targetNodeEmailForAvatar || null;
+
+let _doctorHeaderAvatarUnsubscribe = null;
 
 function applyCompactMedicalHistoryLayout() {
     const styleId = 'compact-med-history-style';
@@ -186,6 +190,267 @@ function applyCompactMedicalHistoryLayout() {
     }
 }
 
+// ==========================================
+// Doctor Header Avatar Sync & Founder Upload
+// ==========================================
+function renderDoctorHeaderAvatarImage(imageSrc) {
+    const headerIconEl = document.querySelector('.header .header-icon');
+    if (!headerIconEl) return;
+
+    if (imageSrc && typeof imageSrc === 'string' && imageSrc.trim() !== '') {
+        headerIconEl.innerHTML = `
+            <img src="${imageSrc}" alt="Doctor Profile"
+                 style="width: 72px; height: 72px; border-radius: 50%; object-fit: cover;
+                        border: 2.5px solid #99f6e4; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                        background: #0f172a; display: block; margin: 0 auto;">
+        `;
+    } else {
+        headerIconEl.innerHTML = `<i class="fa-solid fa-user-doctor"></i>`;
+    }
+}
+
+function compressAvatarForSubscriber(file, maxSize = 240, quality = 0.78) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                let width = img.width;
+                let height = img.height;
+
+                if (width > height) {
+                    if (width > maxSize) {
+                        height = Math.round((height * maxSize) / width);
+                        width = maxSize;
+                    }
+                } else {
+                    if (height > maxSize) {
+                        width = Math.round((width * maxSize) / height);
+                        height = maxSize;
+                    }
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+                resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+function subscribeToDoctorAvatarRealtime(ownerUid) {
+    const cacheKey = 'clinic_doctor_avatar_' + (ownerUid || 'default');
+    const cachedAvatar = localStorage.getItem(cacheKey) || localStorage.getItem('clinic_doctor_avatar') || '';
+    if (cachedAvatar) {
+        renderDoctorHeaderAvatarImage(cachedAvatar);
+    }
+
+    if (typeof _doctorHeaderAvatarUnsubscribe === 'function') {
+        _doctorHeaderAvatarUnsubscribe();
+        _doctorHeaderAvatarUnsubscribe = null;
+    }
+
+    if (!ownerUid || typeof db === 'undefined' || !db) return;
+
+    const applyAvatarValue = (docData) => {
+        if (!docData) return;
+        const avatarVal = docData.doctorAvatarBase64 || docData.avatarUrl || '';
+        if (avatarVal) {
+            localStorage.setItem(cacheKey, avatarVal);
+            localStorage.setItem('clinic_doctor_avatar', avatarVal);
+            renderDoctorHeaderAvatarImage(avatarVal);
+        } else {
+            localStorage.removeItem(cacheKey);
+            localStorage.removeItem('clinic_doctor_avatar');
+            renderDoctorHeaderAvatarImage('');
+        }
+    };
+
+    try {
+        const unsubHierarchy = db.collection('network_hierarchy').doc(String(ownerUid)).onSnapshot((snap) => {
+            if (snap.exists) {
+                const d = snap.data() || {};
+                if (d.doctorAvatarBase64 || d.avatarUrl) {
+                    applyAvatarValue(d);
+                }
+            }
+        }, () => {});
+
+        const unsubUsersData = db.collection('users_data').doc(String(ownerUid)).onSnapshot((snap) => {
+            if (snap.exists) {
+                const d = snap.data() || {};
+                if (d.doctorAvatarBase64 || d.avatarUrl) {
+                    applyAvatarValue(d);
+                }
+            }
+        }, () => {});
+
+        _doctorHeaderAvatarUnsubscribe = () => {
+            try { unsubHierarchy(); } catch (e) {}
+            try { unsubUsersData(); } catch (e) {}
+        };
+    } catch (err) {
+        console.warn('Avatar realtime subscription warning:', err);
+    }
+}
+
+function promptFounderUploadAvatar(nodeUid, currentName, userEmail) {
+    if (!isCurrentUserFounder()) {
+        alert('⚠️ هذه الخاصية متاحة للمؤسس فقط.');
+        return;
+    }
+
+    window.targetNodeUidForAvatar = nodeUid;
+    window.targetNodeEmailForAvatar = userEmail || '';
+
+    let modal = document.getElementById('founderUploadAvatarModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'founderUploadAvatarModal';
+        modal.style.cssText = 'display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.55); z-index:99999; justify-content:center; align-items:center; direction:rtl; text-align:right;';
+        modal.innerHTML = `
+            <div style="background:#fff; padding:20px; border-radius:14px; width:92%; max-width:410px; box-shadow:0 8px 28px rgba(0,0,0,0.25); font-family:'El Messiri', sans-serif;">
+                <h3 style="margin-top:0; color:#0f172a; font-size:1.1rem; margin-bottom:6px;">
+                    <i class="fa-solid fa-image" style="color:#0d9488;"></i> تعيين صورة لحساب الدكتور
+                </h3>
+                <p id="avatarModalTargetInfo" style="font-size:0.8rem; color:#64748b; margin-bottom:12px;"></p>
+
+                <div style="margin-bottom:12px; text-align:center;">
+                    <img id="founderAvatarPreviewImg" src="" alt="Preview"
+                         style="display:none; width:84px; height:84px; border-radius:50%; object-fit:cover; margin:0 auto 10px auto; border:2px solid #0d9488;">
+                    <input type="file" id="founderAvatarFileInput" accept="image/*"
+                           style="width:100%; padding:8px; border:1px dashed #0d9488; border-radius:8px; background:#f0fdfa; font-size:0.82rem; box-sizing:border-box;">
+                </div>
+
+                <div id="founderAvatarModalStatus" style="font-size:0.78rem; color:#334155; margin-bottom:12px; min-height:18px;"></div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" onclick="closeFounderUploadAvatarModal()" style="background:#e2e8f0; color:#334155; border:none; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer;">إلغاء</button>
+                    <button type="button" id="founderConfirmAvatarBtn" onclick="executeFounderSaveSubscriberAvatar()" style="background:#0d9488; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-weight:700; cursor:pointer;">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> حفظ وإرسال للحساب
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        const fileInput = document.getElementById('founderAvatarFileInput');
+        if (fileInput) {
+            fileInput.addEventListener('change', () => {
+                const f = fileInput.files && fileInput.files[0];
+                const preview = document.getElementById('founderAvatarPreviewImg');
+                if (f && preview) {
+                    const r = new FileReader();
+                    r.onload = (ev) => {
+                        preview.src = ev.target.result;
+                        preview.style.display = 'block';
+                    };
+                    r.readAsDataURL(f);
+                }
+            });
+        }
+    }
+
+    const infoEl = document.getElementById('avatarModalTargetInfo');
+    if (infoEl) {
+        infoEl.innerText = `الحساب: ${currentName || 'غير مسجل'} (${userEmail || ''})`;
+    }
+
+    const fileInput = document.getElementById('founderAvatarFileInput');
+    if (fileInput) fileInput.value = '';
+
+    const preview = document.getElementById('founderAvatarPreviewImg');
+    if (preview) {
+        preview.src = '';
+        preview.style.display = 'none';
+    }
+
+    const statusEl = document.getElementById('founderAvatarModalStatus');
+    if (statusEl) statusEl.innerText = '';
+
+    modal.style.display = 'flex';
+}
+
+function closeFounderUploadAvatarModal() {
+    const modal = document.getElementById('founderUploadAvatarModal');
+    if (modal) modal.style.display = 'none';
+    window.targetNodeUidForAvatar = null;
+    window.targetNodeEmailForAvatar = null;
+}
+
+async function executeFounderSaveSubscriberAvatar() {
+    if (!isCurrentUserFounder()) {
+        alert('⚠️ هذه الخاصية متاحة للمؤسس فقط.');
+        return;
+    }
+
+    const targetUid = window.targetNodeUidForAvatar;
+    const targetEmail = window.targetNodeEmailForAvatar || '';
+    const fileInput = document.getElementById('founderAvatarFileInput');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const statusEl = document.getElementById('founderAvatarModalStatus');
+    const confirmBtn = document.getElementById('founderConfirmAvatarBtn');
+
+    if (!targetUid) {
+        alert('⚠️ لم يتم تحديد حساب المشترك.');
+        return;
+    }
+    if (!file) {
+        alert('⚠️ يرجى اختيار صورة أولاً.');
+        return;
+    }
+    if (!navigator.onLine) {
+        alert('⚠️ الاتصال بالإنترنت مطلوب لحفظ الصورة في حساب الدكتور.');
+        return;
+    }
+
+    try {
+        if (confirmBtn) confirmBtn.disabled = true;
+        if (statusEl) statusEl.innerHTML = '⏳ جاري ضغط الصورة ورفعها إلى حساب الدكتور...';
+
+        const compressedBase64 = await compressAvatarForSubscriber(file, 240, 0.78);
+        const payload = {
+            doctorAvatarBase64: compressedBase64,
+            avatarUpdatedAt: new Date().toISOString()
+        };
+
+        await db.collection('network_hierarchy').doc(String(targetUid)).set(payload, { merge: true });
+        await db.collection('users_data').doc(String(targetUid)).set(payload, { merge: true });
+
+        const activeOwnerUid = sessionStorage.getItem('target_doctor_uid') || currentUserId;
+        if (activeOwnerUid && String(activeOwnerUid) === String(targetUid)) {
+            localStorage.setItem('clinic_doctor_avatar_' + targetUid, compressedBase64);
+            localStorage.setItem('clinic_doctor_avatar', compressedBase64);
+            renderDoctorHeaderAvatarImage(compressedBase64);
+        }
+
+        if (statusEl) {
+            statusEl.innerHTML = '✅ تم حفظ الصورة وستظهر وتتحمل مباشرة في حساب الدكتور!';
+        }
+
+        setTimeout(() => {
+            closeFounderUploadAvatarModal();
+            openNetworkHierarchy();
+        }, 600);
+    } catch (err) {
+        console.error('Error saving subscriber avatar:', err);
+        if (statusEl) {
+            statusEl.innerHTML = '❌ حدث خطأ أثناء رفع الصورة: ' + (err.message || '');
+        } else {
+            alert('خطأ أثناء حفظ الصورة: ' + (err.message || ''));
+        }
+    } finally {
+        if (confirmBtn) confirmBtn.disabled = false;
+    }
+}
+
 window.addEventListener('online', updateOnlineStatus);
 window.addEventListener('offline', updateOnlineStatus);
 
@@ -251,6 +516,12 @@ function navigateTo(screenId, title = null, sub = 'Cloud Secure Dashboard', save
 
     document.getElementById('headerTitle').innerText = headerTitleText;
     document.getElementById('headerSub').innerText = sub;
+
+    const ownerUid = sessionStorage.getItem('target_doctor_uid') || currentUserId;
+    const cachedAvatar = (ownerUid && localStorage.getItem('clinic_doctor_avatar_' + ownerUid)) || localStorage.getItem('clinic_doctor_avatar') || '';
+    if (cachedAvatar) {
+        renderDoctorHeaderAvatarImage(cachedAvatar);
+    }
 
     if (saveState) {
         sessionStorage.setItem('current_screen', screenId);
@@ -337,6 +608,10 @@ function goBackScreen() {
 
 window.addEventListener('popstate', function(event) {
     event.preventDefault();
+    if (document.getElementById('founderUploadAvatarModal') && document.getElementById('founderUploadAvatarModal').style.display === 'flex') {
+        closeFounderUploadAvatarModal();
+        return;
+    }
     if (document.getElementById('medHistoryModal').style.display === 'flex') {
         closeMedHistoryModal();
         return;
@@ -421,6 +696,11 @@ window.addEventListener("DOMContentLoaded", () => {
     applyDarkModeState();
     applyCompactMedicalHistoryLayout();
 
+    const cachedAnyAvatar = localStorage.getItem('clinic_doctor_avatar');
+    if (cachedAnyAvatar) {
+        renderDoctorHeaderAvatarImage(cachedAnyAvatar);
+    }
+
     if (!navigator.onLine) {
         const bar = document.getElementById('networkStatusBar');
         if (bar) {
@@ -470,6 +750,7 @@ window.addEventListener("DOMContentLoaded", () => {
                 console.log("Secretary query error:", e);
             }
 
+            subscribeToDoctorAvatarRealtime(dataOwnerUid);
             await loadDoctorBranding(dataOwnerUid);
 
             trashBin = JSON.parse(localStorage.getItem('clinic_trash_' + dataOwnerUid)) || [];
@@ -481,6 +762,12 @@ window.addEventListener("DOMContentLoaded", () => {
             db.collection('users_data').doc(dataOwnerUid).get().then(doc => {
                 if (doc.exists) {
                     const data = doc.data();
+                    if (data.doctorAvatarBase64 || data.avatarUrl) {
+                        const av = data.doctorAvatarBase64 || data.avatarUrl;
+                        localStorage.setItem('clinic_doctor_avatar_' + dataOwnerUid, av);
+                        localStorage.setItem('clinic_doctor_avatar', av);
+                        renderDoctorHeaderAvatarImage(av);
+                    }
                     if (data.rxImage) {
                         currentDoctorRxImage = data.rxImage;
                         localStorage.setItem('doctor_rx_template', currentDoctorRxImage);
@@ -544,6 +831,11 @@ window.addEventListener("DOMContentLoaded", () => {
             updateFounderStorageVisibility();
         } else {
             if (patientsListenerUnsubscribe) patientsListenerUnsubscribe();
+            if (typeof _doctorHeaderAvatarUnsubscribe === 'function') {
+                _doctorHeaderAvatarUnsubscribe();
+                _doctorHeaderAvatarUnsubscribe = null;
+            }
+            renderDoctorHeaderAvatarImage('');
             currentUserId = null;
             isUserSecretary = false;
             isSubscriptionExpired = false;
@@ -569,6 +861,12 @@ async function loadDoctorBranding(ownerUid) {
             const titleEl = document.getElementById('headerTitle');
             if (titleEl && sessionStorage.getItem('current_screen') === 'mainScreen') {
                 titleEl.innerText = customName;
+            }
+            const avatarVal = data.doctorAvatarBase64 || data.avatarUrl || '';
+            if (avatarVal) {
+                localStorage.setItem('clinic_doctor_avatar_' + ownerUid, avatarVal);
+                localStorage.setItem('clinic_doctor_avatar', avatarVal);
+                renderDoctorHeaderAvatarImage(avatarVal);
             }
         }
     } catch (e) {
@@ -989,6 +1287,7 @@ async function handleAuthSubmit() {
                     console.log("Auth Hierarchy check warning:", e);
                 }
 
+                subscribeToDoctorAvatarRealtime(dataOwnerUid);
                 await loadDoctorBranding(dataOwnerUid);
 
                 document.getElementById('authScreen').style.display = 'none';
@@ -1257,6 +1556,11 @@ function logoutUser() {
     }
     sessionStorage.clear();
     if (patientsListenerUnsubscribe) patientsListenerUnsubscribe();
+    if (typeof _doctorHeaderAvatarUnsubscribe === 'function') {
+        _doctorHeaderAvatarUnsubscribe();
+        _doctorHeaderAvatarUnsubscribe = null;
+    }
+    renderDoctorHeaderAvatarImage('');
     auth.signOut().then(() => {
         currentUserId = null;
         isUserSecretary = false;
@@ -1530,6 +1834,7 @@ function openNetworkHierarchy() {
             const currentDocName = data.doctorName || 'غير مسجل';
             const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
             const isFounder = userEmail.toLowerCase() === founderMail || userEmail.toLowerCase() === "qqasim714@gmail.com";
+            const hasAvatar = !!(data.doctorAvatarBase64 || data.avatarUrl);
 
             if (data.role === 'Secretary Node') return;
 
@@ -1542,23 +1847,33 @@ function openNetworkHierarchy() {
 
             let actionsHtml = '';
             if (!isFounder) {
+                const safeName = String(currentDocName).replace(/'/g, "\\'");
+                const safeEmail = String(userEmail).replace(/'/g, "\\'");
                 actionsHtml = `
                     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; border-top:1px dashed #cbd5e1; padding-top:8px;">
+                        <button type="button" onclick="promptFounderUploadAvatar('${nodeUid}', '${safeName}', '${safeEmail}')" style="background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-image"></i> ${hasAvatar ? 'تغيير صورة الدكتور' : 'إضافة صورة للدكتور'}</button>
                         <button type="button" onclick="founderExtendSubscription('${nodeUid}', 7)" style="background:#e0f2fe; color:#0369a1; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-plus"></i> أسبوع (7 أيام)</button>
                         <button type="button" onclick="founderExtendSubscription('${nodeUid}', 14)" style="background:#ccfbf1; color:#0f766e; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-plus"></i> أسبوعين (14 يوم)</button>
                         <button type="button" onclick="founderExtendSubscription('${nodeUid}', 365)" style="background:#fef3c7; color:#d97706; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-calendar-days"></i> سنة (365 يوم)</button>
-                        <button type="button" onclick="promptFounderEditName('${nodeUid}', '${currentDocName}', '${userEmail}')" style="background:#f1f5f9; color:#334155; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;"><i class="fa-solid fa-pen"></i> تعديل الاسم</button>
-                        <button type="button" onclick="promptFounderDeleteNode('${nodeUid}', '${userEmail}')" style="background:#fee2e2; color:#ef4444; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;"><i class="fa-solid fa-trash"></i> حذف</button>
+                        <button type="button" onclick="promptFounderEditName('${nodeUid}', '${safeName}', '${safeEmail}')" style="background:#f1f5f9; color:#334155; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;"><i class="fa-solid fa-pen"></i> تعديل الاسم</button>
+                        <button type="button" onclick="promptFounderDeleteNode('${nodeUid}', '${safeEmail}')" style="background:#fee2e2; color:#ef4444; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;"><i class="fa-solid fa-trash"></i> حذف</button>
                     </div>
                 `;
             }
 
+            const avatarThumbHtml = hasAvatar
+                ? `<img src="${data.doctorAvatarBase64 || data.avatarUrl}" alt="Avatar" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:1.5px solid #0d9488; flex-shrink:0;">`
+                : `<span style="width:38px; height:38px; border-radius:50%; background:#e2e8f0; color:#475569; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fa-solid fa-user-doctor"></i></span>`;
+
             card.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-                    <div class="node-info">
-                        <h5 style="margin:0; font-size:0.9rem; color:#0f172a;"><i class="fa-solid fa-user-doctor" style="color:#0d9488;"></i> ${currentDocName}</h5>
-                        <p style="margin:2px 0; font-size:0.78rem; color:#64748b;"><i class="fa-solid fa-envelope"></i> ${userEmail}</p>
-                        <p style="margin:0; font-size:0.75rem; color:#64748b;"><b>كلمة المرور:</b> ${data.password || 'N/A'}</p>
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                    <div class="node-info" style="display:flex; align-items:flex-start; gap:10px;">
+                        ${avatarThumbHtml}
+                        <div>
+                            <h5 style="margin:0; font-size:0.9rem; color:#0f172a;">${currentDocName}</h5>
+                            <p style="margin:2px 0; font-size:0.78rem; color:#64748b;"><i class="fa-solid fa-envelope"></i> ${userEmail}</p>
+                            <p style="margin:0; font-size:0.75rem; color:#64748b;"><b>كلمة المرور:</b> ${data.password || 'N/A'}</p>
+                        </div>
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
                         <span style="font-size:0.78rem; padding:3px 8px; background:${daysBadgeColor}; color:${daysTextColor}; border-radius:6px; font-weight:800;">
