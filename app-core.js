@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.88)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.89)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -38,6 +38,43 @@ async function deleteFirestoreSubcollection(colRef, batchSize = 50) {
         snap.docs.forEach(docSnap => batch.delete(docSnap.ref));
         await batch.commit();
         if (snap.size < batchSize) break;
+    }
+}
+
+// ==========================================
+// Subscriber Brand Name & Subscription Lock State Isolation
+// ==========================================
+function getSubscriberBrandStorageKey(uid = getActiveRxOwnerUid()) {
+    return `clinic_custom_brand_name_${uid || 'guest'}`;
+}
+
+function applySubscriberHeaderBrand(brandName, uid = getActiveRxOwnerUid()) {
+    const cleanName = String(brandName || '').trim();
+    if (!cleanName) return;
+
+    try {
+        if (uid && uid !== 'guest') {
+            localStorage.setItem(getSubscriberBrandStorageKey(uid), cleanName);
+        }
+        if (!isCurrentUserFounder()) {
+            localStorage.setItem('clinic_custom_brand_name', cleanName);
+        }
+    } catch (e) {}
+
+    const titleEl = document.getElementById('headerTitle');
+    if (titleEl) {
+        titleEl.innerText = cleanName;
+    }
+
+    const mainScreen = document.getElementById('mainScreen');
+    if (mainScreen) {
+        const candidates = mainScreen.querySelectorAll('h1, h2, .brand-title, .doctor-name, .header-title');
+        candidates.forEach(el => {
+            const txt = (el.textContent || '').trim();
+            if (txt === 'Dr. Mustafa Qais' || txt === 'نظام عيادة ماستر') {
+                el.textContent = cleanName;
+            }
+        });
     }
 }
 
@@ -202,9 +239,10 @@ window.redeemOneTimeActivationCode = async function (rawCodeInput) {
                 throw new Error('مدة هذا الكود غير صالحة.');
             }
 
-            const userRef = db.collection('network_hierarchy').doc(String(uid));
-            const userSnap = await tx.get(userRef);
-            const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+            const userRef = await resolveSubscriberHierarchyDocRef(uid, email);
+            const userSnap = userRef ? await tx.get(userRef) : null;
+            const userData = userSnap && userSnap.exists ? (userSnap.data() || {}) : {};
+            const targetUserRef = userRef || db.collection('network_hierarchy').doc(String(uid));
 
             let baseDate = new Date();
             if (userData.expiryDate) {
@@ -223,7 +261,7 @@ window.redeemOneTimeActivationCode = async function (rawCodeInput) {
                 usedAt: new Date().toISOString()
             });
 
-            tx.set(userRef, {
+            tx.set(targetUserRef, {
                 uid: String(uid),
                 email: String(email).toLowerCase(),
                 isActivated: true,
@@ -1075,13 +1113,14 @@ function navigateTo(screenId, title = null, sub = 'Cloud Secure Dashboard', save
         });
     }
 
-    const customBrandName = localStorage.getItem('clinic_custom_brand_name') || "نظام عيادة ماستر";
+    const ownerUid = getActiveRxOwnerUid();
+    const savedOwnerBrand = (ownerUid && ownerUid !== 'guest') ? localStorage.getItem(getSubscriberBrandStorageKey(ownerUid)) : '';
+    const customBrandName = savedOwnerBrand || (!isCurrentUserFounder() ? localStorage.getItem('clinic_custom_brand_name') : '') || "نظام عيادة ماستر";
     const headerTitleText = (screenId === 'mainScreen') ? customBrandName : (title || customBrandName);
 
     document.getElementById('headerTitle').innerText = headerTitleText;
     document.getElementById('headerSub').innerText = sub;
 
-    const ownerUid = getActiveRxOwnerUid();
     const cachedAvatar = (ownerUid && ownerUid !== 'guest' && localStorage.getItem('clinic_doctor_avatar_' + ownerUid)) || localStorage.getItem('clinic_doctor_avatar') || '';
     if (cachedAvatar) {
         renderDoctorHeaderAvatarImage(cachedAvatar);
@@ -1140,7 +1179,9 @@ function goBackScreen() {
         document.getElementById(prevScreen).style.display = 'block';
         sessionStorage.setItem('current_screen', prevScreen);
 
-        const customBrandName = localStorage.getItem('clinic_custom_brand_name') || "نظام عيادة ماستر";
+        const ownerUid = getActiveRxOwnerUid();
+        const savedOwnerBrand = (ownerUid && ownerUid !== 'guest') ? localStorage.getItem(getSubscriberBrandStorageKey(ownerUid)) : '';
+        const customBrandName = savedOwnerBrand || (!isCurrentUserFounder() ? localStorage.getItem('clinic_custom_brand_name') : '') || "نظام عيادة ماستر";
         const topNavButtons = document.getElementById('topNavButtons');
         const backBtn = document.getElementById('backBtn');
         const mainMenuBtn = document.getElementById('mainMenuBtn');
@@ -1317,6 +1358,7 @@ window.addEventListener("DOMContentLoaded", () => {
             }
 
             clearSharedRxCacheOnAccountSwitch();
+            currentDoctorRxImage = '';
             currentUserId = user.uid;
             let dataOwnerUid = user.uid;
             isUserSecretary = false;
@@ -1440,7 +1482,7 @@ window.addEventListener("DOMContentLoaded", () => {
             if (isFounderUser) {
                 setupFounderInterfaceAfterAuth();
             } else {
-                checkUserSubscriptionStatus(user.uid, isUserSecretary);
+                await checkUserSubscriptionStatus(user.uid, isUserSecretary);
             }
             updateFounderStorageVisibility();
         } else {
@@ -1474,15 +1516,19 @@ window.addEventListener("DOMContentLoaded", () => {
 
 async function loadDoctorBranding(ownerUid) {
     try {
-        const docRef = await db.collection('network_hierarchy').doc(ownerUid).get();
-        if (docRef.exists) {
-            const data = docRef.data();
-            const customName = data.doctorName || "نظام عيادة ماستر";
-            localStorage.setItem('clinic_custom_brand_name', customName);
-            const titleEl = document.getElementById('headerTitle');
-            if (titleEl && sessionStorage.getItem('current_screen') === 'mainScreen') {
-                titleEl.innerText = customName;
-            }
+        if (!ownerUid || !db) return;
+        const docRef = await resolveSubscriberHierarchyDocRef(ownerUid);
+        const snap = docRef ? await docRef.get({ source: 'server' }).catch(() => docRef.get()) : null;
+
+        if (snap && snap.exists) {
+            const data = snap.data() || {};
+            const isFounderAccount = isCurrentUserFounder() && String(ownerUid) === String(currentUserId);
+            const resolvedName = isFounderAccount
+                ? (data.doctorName || 'Dr. Mustafa Qais')
+                : (data.doctorName || data.name || data.displayName || 'حساب طبيب');
+
+            applySubscriberHeaderBrand(resolvedName, ownerUid);
+
             const avatarVal = data.doctorAvatarBase64 || data.avatarUrl || '';
             if (avatarVal) {
                 localStorage.setItem('clinic_doctor_avatar_' + ownerUid, avatarVal);
@@ -1536,6 +1582,11 @@ async function checkUserSubscriptionStatus(uid, isSecretary = false) {
                     isActivatedFlag = data.isActivated === true || hasValidExpiry;
                     expiryDateStr = data.expiryDate || null;
 
+                    const subName = data.doctorName || data.name || data.displayName;
+                    if (subName && !isCurrentUserFounder()) {
+                        applySubscriberHeaderBrand(subName, uid);
+                    }
+
                     if (isActivatedFlag && expiryDateStr) {
                         localStorage.setItem('sub_activated_' + uid, 'true');
                         localStorage.setItem('sub_expiry_' + uid, expiryDateStr);
@@ -1555,12 +1606,14 @@ async function checkUserSubscriptionStatus(uid, isSecretary = false) {
         return;
     }
 
-    if (isActivatedFlag && expiryDateStr && new Date().getTime() < new Date(expiryDateStr).getTime()) {
+    const isStillValid = Boolean(expiryDateStr) && new Date().getTime() < new Date(expiryDateStr).getTime();
+
+    if (isActivatedFlag && isStillValid) {
         const activScreen = document.getElementById('activationScreen');
         if (activScreen) activScreen.style.display = 'none';
         isSubscriptionExpired = false;
         setupClientInterfaceAfterAuth(expiryDateStr, false);
-    } else if (isActivatedFlag && expiryDateStr) {
+    } else if (expiryDateStr && !isStillValid) {
         isSubscriptionExpired = true;
         setupReadOnlyModeAfterExpiration(expiryDateStr);
     } else {
@@ -1733,7 +1786,9 @@ function closeSupportModal() {
 
 function restorePreviousScreenState() {
     const savedScreen = sessionStorage.getItem('current_screen');
-    const customBrandName = localStorage.getItem('clinic_custom_brand_name') || "نظام عيادة ماستر";
+    const ownerUid = getActiveRxOwnerUid();
+    const savedOwnerBrand = (ownerUid && ownerUid !== 'guest') ? localStorage.getItem(getSubscriberBrandStorageKey(ownerUid)) : '';
+    const customBrandName = savedOwnerBrand || (!isCurrentUserFounder() ? localStorage.getItem('clinic_custom_brand_name') : '') || "نظام عيادة ماستر";
     const savedTitle = sessionStorage.getItem('header_title') || customBrandName;
     const savedSub = sessionStorage.getItem('header_sub') || translations[currentLang].headerSub;
     const savedPatientId = sessionStorage.getItem('current_patient_id');
@@ -1891,7 +1946,7 @@ async function handleAuthSubmit() {
                             role: 'Founder',
                             isActivated: true,
                             deletedByFounder: false,
-                            doctorName: "نظام عيادة ماستر",
+                            doctorName: "Dr. Mustafa Qais",
                             createdAt: new Date().toISOString()
                         }, { merge: true });
                     } else {
@@ -1907,7 +1962,7 @@ async function handleAuthSubmit() {
                             isActivated: false,
                             deletedByFounder: false,
                             expiryDate: null,
-                            doctorName: "نظام عيادة ماستر",
+                            doctorName: "حساب طبيب",
                             createdAt: new Date().toISOString()
                         }, { merge: true });
                     }
@@ -2023,7 +2078,7 @@ async function handleAuthSubmit() {
                 } else if (isFounderLogin) {
                     setupFounderInterfaceAfterAuth();
                 } else {
-                    checkUserSubscriptionStatus(res.user.uid, false);
+                    await checkUserSubscriptionStatus(res.user.uid, false);
                 }
             })
             .catch(err => {
@@ -2258,7 +2313,7 @@ function exportJsonBackup() {
 
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.88",
+        version: "17.89",
         ownerUid: ownerUid,
         patients: patients,
         trashBin: trashBin,
@@ -2492,7 +2547,7 @@ function openNetworkHierarchy() {
 
             data.uid = doc.id;
             data.id = doc.id;
-            data.name = data.doctorName || data.name || data.displayName || data.email || 'حساب مشترك';
+            data.name = data.doctorName || data.name || data.displayName || data.email || 'حساب طبيب';
 
             let daysLeft = 0;
             if (data.isActivated !== false && data.expiryDate) {
@@ -2670,7 +2725,7 @@ async function executeFounderUpdateDoctorName() {
 
     try {
         await db.collection('network_hierarchy').doc(targetNodeUidForNameEdit).set({
-            doctorName: newName || "نظام عيادة ماستر"
+            doctorName: newName || "حساب طبيب"
         }, { merge: true });
 
         closeFounderEditNameModal();
@@ -3013,6 +3068,8 @@ async function calculateTotalFirebaseStorage() {
 function autoSaveMedicalRecord() {}
 
 function showMainMenu() {
-    const customBrandName = localStorage.getItem('clinic_custom_brand_name') || "نظام عيادة ماستر";
+    const ownerUid = getActiveRxOwnerUid();
+    const savedOwnerBrand = (ownerUid && ownerUid !== 'guest') ? localStorage.getItem(getSubscriberBrandStorageKey(ownerUid)) : '';
+    const customBrandName = savedOwnerBrand || (!isCurrentUserFounder() ? localStorage.getItem('clinic_custom_brand_name') : '') || "نظام عيادة ماستر";
     navigateTo('mainScreen', customBrandName, translations[currentLang].headerSub);
 }
