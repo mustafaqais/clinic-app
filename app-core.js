@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.86)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.87)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -42,27 +42,52 @@ async function deleteFirestoreSubcollection(colRef, batchSize = 50) {
 }
 
 // ==========================================
-// Pending Activation Notice (Activated via Subscribers DB)
+// Viewer Mode (Unactivated New Accounts until Activated from Subscribers DB)
 // ==========================================
-function showPendingActivationNotice(messageText = 'تم إنشاء الحساب بنجاح، وهو بانتظار التفعيل من قبل إدارة النظام عبر قاعدة بيانات المشتركين.') {
+function setupViewerModePendingActivation(messageText = 'أنت الآن في وضع المشاهدة — الحساب بانتظار التفعيل من قاعدة بيانات المشتركين لإدخال وحفظ ملفات المرضى.') {
+    isSubscriptionExpired = true;
+
     const authScreen = document.getElementById('authScreen');
     const activScreen = document.getElementById('activationScreen');
     const appCont = document.getElementById('appContainer');
+    const founderPanel = document.getElementById('founderControlPanel');
+    const networkCard = document.getElementById('networkMenuCard');
+    const cardPerms = document.getElementById('cardPermissions');
 
-    if (appCont) appCont.style.display = 'none';
+    if (authScreen) authScreen.style.display = 'none';
     if (activScreen) activScreen.style.display = 'none';
-    if (authScreen) {
-        authScreen.style.display = 'flex';
-        let noticeEl = document.getElementById('pendingActivationBanner');
-        if (!noticeEl) {
-            noticeEl = document.createElement('div');
-            noticeEl.id = 'pendingActivationBanner';
-            noticeEl.style.cssText = 'background:#fffbeb; color:#92400e; border:1.5px solid #f59e0b; border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:0.86rem; font-weight:800; text-align:center; direction:rtl;';
-            const targetBox = authScreen.querySelector('.auth-card, .login-box, form') || authScreen.firstElementChild || authScreen;
-            targetBox.insertBefore(noticeEl, targetBox.firstChild);
-        }
-        noticeEl.innerHTML = `<i class="fa-solid fa-hourglass-half" style="margin-left:6px; color:#d97706;"></i> ${messageText}`;
+    if (appCont) appCont.style.display = 'flex';
+    if (founderPanel) founderPanel.style.display = 'none';
+    if (networkCard) networkCard.style.display = 'none';
+    if (cardPerms) cardPerms.style.display = 'none';
+
+    showAllCardsForDoctor();
+
+    const cardNewPat = document.getElementById('cardNewPatient');
+    if (cardNewPat) {
+        cardNewPat.classList.add('disabled-card');
+        cardNewPat.onclick = function (e) {
+            if (e) e.preventDefault();
+            alert('⚠️ التطبيق حالياً في وضع المشاهدة ولا يسمح بإدخال ملف مريض. يرجى تفعيل الحساب من قاعدة بيانات المشتركين.');
+            openSupportModal();
+        };
     }
+
+    const banner = document.getElementById('subStatusBanner');
+    const titleEl = document.getElementById('subBannerTitle');
+    const textEl = document.getElementById('subBannerText');
+    if (banner) {
+        banner.style.display = 'flex';
+        banner.className = 'sub-status-banner expired';
+    }
+    if (titleEl) {
+        titleEl.innerHTML = '<i class="fa-solid fa-eye"></i> وضع المشاهدة - بانتظار التفعيل من قاعدة بيانات المشتركين';
+    }
+    if (textEl) {
+        textEl.innerText = messageText;
+    }
+
+    restorePreviousScreenState();
 }
 
 // ==========================================
@@ -755,7 +780,7 @@ function updateOnlineStatus() {
 }
 
 function syncLocalDataToCloud() {
-    if (!currentUserId || !navigator.onLine) return;
+    if (!currentUserId || !navigator.onLine || isSubscriptionExpired) return;
     const ownerUid = getActiveRxOwnerUid();
     if (!ownerUid || ownerUid === 'guest') return;
 
@@ -1255,8 +1280,7 @@ async function checkUserSubscriptionStatus(uid, isSecretary = false) {
         isSubscriptionExpired = true;
         setupReadOnlyModeAfterExpiration(expiryDateStr);
     } else {
-        isSubscriptionExpired = true;
-        showPendingActivationNotice('هذا الحساب غير مفعّل بعد. يرجى تفعيله من قاعدة بيانات المشتركين.');
+        setupViewerModePendingActivation();
     }
 }
 
@@ -1356,6 +1380,7 @@ function setupClientInterfaceAfterAuth(expiryDateIso, isSecretary = false) {
         const titleEl = document.getElementById('subBannerTitle');
         const textEl = document.getElementById('subBannerText');
         banner.style.display = 'flex';
+        banner.className = 'sub-status-banner';
         titleEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> حالة الاشتراك';
         textEl.innerText = 'لديك ' + diffDays + ' يوم(اً) متبقياً في اشتراكك الحالي.';
     }
@@ -1443,7 +1468,12 @@ function restorePreviousScreenState() {
 }
 
 function savePatientToCloudAndLocal(patientObj) {
-    if (!currentUserId || isSubscriptionExpired) return;
+    if (!currentUserId || isSubscriptionExpired) {
+        if (isSubscriptionExpired) {
+            alert('⚠️ التطبيق في وضع المشاهدة ولا يسمح بإدخال أو حفظ ملف مريض قبل تفعيل الحساب من قاعدة بيانات المشتركين.');
+        }
+        return;
+    }
     const ownerUid = getActiveRxOwnerUid();
     if (!ownerUid || ownerUid === 'guest') return;
 
@@ -1605,8 +1635,7 @@ async function handleAuthSubmit() {
                     setupFounderInterfaceAfterAuth();
                 } else {
                     startAccountDeletionWatcher(res.user.uid, finalEmail.toLowerCase());
-                    isSubscriptionExpired = true;
-                    showPendingActivationNotice();
+                    setupViewerModePendingActivation();
                 }
             })
             .catch(err => alert('خطأ في التسجيل: ' + err.message));
@@ -1769,7 +1798,7 @@ function openSpecialtiesDashboard() {
 
 function saveSpecialtiesDashboardConfig() {
     if (isSubscriptionExpired) {
-        alert('التطبيق في وضع القراءة فقط.');
+        alert('التطبيق في وضع المشاهدة ولا يسمح بتعديل الإعدادات قبل التفعيل.');
         return;
     }
     specialtyConfig = {
@@ -1806,7 +1835,7 @@ function openPermissionsManager() {
 
 async function saveSecretaryAccount() {
     if (isSubscriptionExpired) {
-        alert('التطبيق في وضع القراءة فقط.');
+        alert('التطبيق في وضع المشاهدة ولا يسمح بإجراء تغييرات قبل التفعيل.');
         return;
     }
     const inputId = document.getElementById('secEmailInput').value.trim();
@@ -1941,7 +1970,7 @@ function exportJsonBackup() {
 
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.86",
+        version: "17.87",
         ownerUid: ownerUid,
         patients: patients,
         trashBin: trashBin,
@@ -1964,7 +1993,7 @@ function exportJsonBackup() {
 
 function restoreFromUploadedFile(input) {
     if (isSubscriptionExpired) {
-        alert('التطبيق في وضع القراءة فقط.');
+        alert('التطبيق في وضع المشاهدة ولا يسمح باستعادة النسخ الاحتياطية قبل التفعيل.');
         return;
     }
     if (input.files && input.files[0]) {
@@ -2089,7 +2118,7 @@ function openRxTemplateManager() {
 
 function saveRxTemplateImage() {
     if (isSubscriptionExpired) {
-        alert('التطبيق في وضع القراءة فقط.');
+        alert('التطبيق في وضع المشاهدة ولا يسمح بتعديل القالب قبل التفعيل.');
         return;
     }
 
