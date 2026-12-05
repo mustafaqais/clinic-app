@@ -125,6 +125,184 @@
             font-size: 0.62rem !important;
             border-radius: 4px !important;
         }
+
+        /* شبكة أيقونات المشتركين المرتبة */
+        .subscribers-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            padding: 8px 2px;
+            direction: rtl;
+        }
+        .subscriber-tile {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 8px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        }
+        .subscriber-tile:hover {
+            transform: translateY(-2px);
+            border-color: #0d9488;
+            box-shadow: 0 6px 16px rgba(13, 148, 136, 0.14);
+        }
+        .subscriber-tile-avatar {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #cbd5e1;
+            background: #f1f5f9;
+            color: #0f766e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+        .subscriber-tile-name {
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.35;
+            word-break: break-word;
+        }
+        .subscriber-tile-days {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+        .sub-days-active {
+            background: #dcfce7;
+            color: #166534;
+        }
+        .sub-days-expired {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        /* نافذة تفاصيل المشترك الكاملة */
+        .sub-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.62);
+            z-index: 99990;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+        }
+        .sub-modal-card {
+            width: 100%;
+            max-width: 480px;
+            max-height: 88vh;
+            overflow-y: auto;
+            background: #ffffff;
+            border-radius: 18px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
+            padding: 18px;
+            direction: rtl;
+            text-align: right;
+        }
+        .sub-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #f1f5f9;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+        }
+        .sub-modal-user-brief {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .sub-modal-avatar {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #0d9488;
+        }
+        .sub-modal-avatar-fallback {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: #f0fdfa;
+            color: #0d9488;
+            border: 2px solid #99f6e4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+        }
+        .sub-close-btn {
+            border: none;
+            background: #f1f5f9;
+            color: #334155;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+        .sub-info-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 14px;
+            font-size: 0.82rem;
+            line-height: 1.85;
+            color: #0f172a;
+        }
+        .sub-section-title {
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: #0f766e;
+            margin: 12px 0 8px;
+        }
+        .sub-actions-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .sub-btn {
+            border: none;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .sub-btn-renew { background: #e0f2fe; color: #0369a1; }
+        .sub-btn-year  { background: #fef9c3; color: #854d0e; }
+        .sub-btn-photo { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; }
+        .sub-btn-edit  { background: #ede9fe; color: #5b21b6; }
+        .sub-btn-del   { background: #fee2e2; color: #b91c1c; grid-column: span 2; }
+        .sub-secretary-card {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 0.8rem;
+            line-height: 1.75;
+            color: #0f172a;
+        }
         
         .rx-canvas-container {
             position: relative !important;
@@ -769,7 +947,6 @@
                     <div id="topDrugsList" style="display:flex; flex-direction:column; gap:6px;"></div>
                 </div>
 
-                <!-- صندوق استهلاك ذاكرة الفايربيس - يظهر للمؤسس فقط -->
                 <div id="founderStorageBox" class="group-card" style="display: none; border-color: #0d9488; background: #f0fdfa;">
                     <div style="font-family:'El Messiri',serif; font-size:1.05rem; font-weight:700; color:#0f172a; margin-bottom:8px;">
                         <i class="fa-solid fa-hard-drive" style="color:#0d9488;"></i> استهلاك ذاكرة الفايربيس (للمؤسس فقط)
@@ -979,15 +1156,37 @@
                 </div>
             </div>
 
+            <!-- شاشة إدارة المشتركين بنظام الأيقونات المرتبة -->
             <div id="networkScreen" style="display: none;">
                 <div class="group-card">
-                    <div style="font-family:'El Messiri',serif; font-size:1.05rem; font-weight:700; margin-bottom:10px; color:#0f172a;" id="netTitle"><i class="fa-solid fa-sitemap" style="color:#9333ea;"></i> Registered Users & Passwords Database</div>
+                    <div style="font-family:'El Messiri',serif; font-size:1.05rem; font-weight:700; margin-bottom:10px; color:#0f172a;" id="netTitle">
+                        <i class="fa-solid fa-sitemap" style="color:#9333ea;"></i> Registered Users & Passwords Database
+                    </div>
                     <div id="networkTreeContainer"></div>
+                    <div id="subscribersGridContainer" class="subscribers-grid"></div>
                 </div>
             </div>
         </div>
 
         <div class="footer" id="footerText">Clinic Master Network v17.85</div>
+    </div>
+</div>
+
+<!-- نافذة التفاصيل الكاملة عند الضغط على أيقونة مشترك -->
+<div id="subscriberDetailsModal" class="sub-modal-backdrop" style="display: none;" onclick="closeSubscriberDetailsOnBackdrop(event)">
+    <div class="sub-modal-card">
+        <div class="sub-modal-header">
+            <div class="sub-modal-user-brief">
+                <img id="subModalAvatarImg" src="" alt="" class="sub-modal-avatar" style="display: none;">
+                <div id="subModalAvatarFallback" class="sub-modal-avatar-fallback"><i class="fa-solid fa-user-doctor"></i></div>
+                <div>
+                    <h3 id="subModalName" style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 800; color: #0f172a;">اسم المشترك</h3>
+                    <span id="subModalStatusBadge" class="subscriber-tile-days sub-days-expired">الحالة</span>
+                </div>
+            </div>
+            <button type="button" class="sub-close-btn" onclick="closeSubscriberDetailsModal()">✕</button>
+        </div>
+        <div id="subModalBody"></div>
     </div>
 </div>
 
@@ -1659,11 +1858,12 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
-<!-- إدارة صورة حساب الدكتور في الهيدر عبر قاعدة بيانات المشتركين -->
+<!-- إدارة صورة حساب الدكتور وشبكة المشتركين وتفاصيل السكرتير -->
 <script>
 const DOCTOR_AVATAR_FOUNDER_EMAILS = ["musqaqa009@gmail.com"];
 const DOCTOR_AVATAR_COLLECTIONS = ["users", "clinics"];
 let _doctorAvatarUnsubscribe = null;
+let _subscribersDirectoryCache = {};
 
 function isDoctorAvatarFounder() {
     if (typeof isCurrentUserFounder === "function") {
@@ -1810,6 +2010,7 @@ window.uploadDoctorAvatarByFounder = async function(file, targetUid = "", target
         } else {
             alert("✅ تم حفظ صورة الدكتور بنجاح في قاعدة البيانات.");
         }
+        return compressedBase64;
     } catch (error) {
         console.error("Failed to save doctor avatar:", error);
         if (statusEl) {
@@ -1817,6 +2018,7 @@ window.uploadDoctorAvatarByFounder = async function(file, targetUid = "", target
         } else {
             alert("❌ حدث خطأ أثناء رفع صورة الدكتور.");
         }
+        return null;
     }
 };
 
@@ -1871,6 +2073,224 @@ async function startDoctorAvatarRealtimeSync() {
         console.warn("Doctor avatar realtime listener warning:", e);
     }
 }
+
+function calcSubscriberRemainingDays(sub) {
+    if (!sub) return 0;
+    const expiryRaw = sub.expiryDate || sub.subscriptionEnd || sub.expiresAt;
+    if (expiryRaw) {
+        const endMs = new Date(expiryRaw).getTime();
+        if (!Number.isNaN(endMs)) {
+            const diff = Math.ceil((endMs - Date.now()) / (1000 * 60 * 60 * 24));
+            return diff > 0 ? diff : 0;
+        }
+    }
+    const rawDays = Number(sub.remainingDays ?? sub.daysLeft ?? 0);
+    return Number.isFinite(rawDays) && rawDays > 0 ? Math.floor(rawDays) : 0;
+}
+
+window.renderSubscribersIconsGrid = function(usersList = []) {
+    const grid = document.getElementById("subscribersGridContainer");
+    if (!grid) return;
+
+    _subscribersDirectoryCache = {};
+    if (!Array.isArray(usersList) || usersList.length === 0) {
+        grid.innerHTML = "";
+        return;
+    }
+
+    grid.innerHTML = usersList.map((u, index) => {
+        const key = String(u.uid || u.id || u.email || `sub_${index}`);
+        _subscribersDirectoryCache[key] = u;
+
+        const days = calcSubscriberRemainingDays(u);
+        const isActive = days > 0;
+        const avatarSrc = u.doctorAvatarBase64 || u.avatarUrl || u.photoURL || "";
+        const displayName = u.name || u.displayName || u.email || "حساب مشترك";
+
+        const avatarHtml = avatarSrc
+            ? `<img src="${avatarSrc}" alt="" class="subscriber-tile-avatar">`
+            : `<div class="subscriber-tile-avatar"><i class="fa-solid fa-user-doctor"></i></div>`;
+
+        return `
+            <div class="subscriber-tile" onclick="openSubscriberDetailsModal('${encodeURIComponent(key)}')">
+                ${avatarHtml}
+                <div class="subscriber-tile-name">${displayName}</div>
+                <div class="subscriber-tile-days ${isActive ? "sub-days-active" : "sub-days-expired"}">
+                    ${isActive ? `المتبقي: ${days} يوم` : "منتهي / غير مفعل (0 يوم)"}
+                </div>
+            </div>
+        `;
+    }).join("");
+};
+
+async function resolveSubscriberSecretaryData(sub) {
+    if (!sub) return null;
+    if (sub.secretaryAccount) return sub.secretaryAccount;
+    if (sub.secretary) return sub.secretary;
+
+    const uid = sub.uid || sub.id;
+    if (!uid || typeof firebase === "undefined" || !firebase.firestore) return null;
+
+    try {
+        const doc = await firebase.firestore().collection("users_data").doc(String(uid)).get();
+        if (doc.exists && doc.data().secretaryAccount) {
+            return doc.data().secretaryAccount;
+        }
+    } catch (err) {
+        console.warn("Secretary lookup warning:", err);
+    }
+    return null;
+}
+
+window.openSubscriberDetailsModal = async function(encodedKey) {
+    const key = decodeURIComponent(encodedKey || "");
+    const sub = _subscribersDirectoryCache[key];
+    if (!sub) return;
+
+    const modal = document.getElementById("subscriberDetailsModal");
+    const nameEl = document.getElementById("subModalName");
+    const badgeEl = document.getElementById("subModalStatusBadge");
+    const avatarImg = document.getElementById("subModalAvatarImg");
+    const avatarFallback = document.getElementById("subModalAvatarFallback");
+    const bodyEl = document.getElementById("subModalBody");
+    if (!modal || !bodyEl) return;
+
+    const days = calcSubscriberRemainingDays(sub);
+    const isActive = days > 0;
+    const avatarSrc = sub.doctorAvatarBase64 || sub.avatarUrl || sub.photoURL || "";
+    const uid = sub.uid || sub.id || "";
+    const email = sub.email || "—";
+    const passwordDisplay = sub.password || "Saved";
+
+    nameEl.textContent = sub.name || sub.displayName || "حساب مشترك";
+    badgeEl.textContent = isActive ? `مفعّل • متبقي ${days} يوم` : "غير مفعل / منتهي (0 يوم)";
+    badgeEl.className = `subscriber-tile-days ${isActive ? "sub-days-active" : "sub-days-expired"}`;
+
+    if (avatarSrc) {
+        avatarImg.src = avatarSrc;
+        avatarImg.style.display = "block";
+        avatarFallback.style.display = "none";
+    } else {
+        avatarImg.style.display = "none";
+        avatarFallback.style.display = "flex";
+    }
+
+    bodyEl.innerHTML = `
+        <div class="sub-info-box">
+            <div><strong>الاسم:</strong> ${sub.name || sub.displayName || "—"}</div>
+            <div><strong>البريد الإلكتروني:</strong> ${email}</div>
+            <div><strong>كلمة المرور:</strong> ${passwordDisplay}</div>
+            <div><strong>الأيام المتبقية:</strong> ${days} يوم</div>
+            <div><strong>تاريخ الانتهاء:</strong> ${sub.expiryDate ? new Date(sub.expiryDate).toLocaleDateString("ar-IQ") : "غير محدد"}</div>
+        </div>
+
+        <div class="sub-section-title"><i class="fa-solid fa-calendar-plus"></i> تجديد الاشتراك</div>
+        <div class="sub-actions-grid">
+            <button type="button" class="sub-btn sub-btn-renew" onclick="triggerSubscriberRenewal('${uid}', '${email}', 7)">+ أسبوع (7 أيام)</button>
+            <button type="button" class="sub-btn sub-btn-renew" onclick="triggerSubscriberRenewal('${uid}', '${email}', 14)">+ أسبوعين (14 يوم)</button>
+            <button type="button" class="sub-btn sub-btn-year" style="grid-column: span 2;" onclick="triggerSubscriberRenewal('${uid}', '${email}', 365)">+ سنة كاملة (365 يوم)</button>
+        </div>
+
+        <div class="sub-section-title"><i class="fa-solid fa-user-gear"></i> إدارة الملف والحساب</div>
+        <div class="sub-actions-grid">
+            <button type="button" class="sub-btn sub-btn-photo" onclick="triggerSubscriberPhotoFromModal('${uid}', '${email}', '${encodeURIComponent(key)}')"><i class="fa-solid fa-image"></i> إضافة / تغيير صورة</button>
+            <button type="button" class="sub-btn sub-btn-edit" onclick="triggerSubscriberEditNameFromModal('${uid}', '${email}', '${encodeURIComponent(key)}')"><i class="fa-solid fa-pen"></i> تعديل الاسم</button>
+            <button type="button" class="sub-btn sub-btn-del" onclick="triggerSubscriberDeleteFromModal('${uid}', '${email}')"><i class="fa-solid fa-trash"></i> حذف الحساب</button>
+        </div>
+
+        <div class="sub-section-title"><i class="fa-solid fa-user-shield"></i> حساب السكرتير المرتبط بالمشترك</div>
+        <div id="modalSubscriberSecretaryBox" class="sub-secretary-card">جاري تحميل بيانات السكرتير...</div>
+    `;
+
+    modal.style.display = "flex";
+
+    const sec = await resolveSubscriberSecretaryData(sub);
+    const secBox = document.getElementById("modalSubscriberSecretaryBox");
+    if (!secBox) return;
+
+    if (sec && (sec.email || sec.name || sec.username)) {
+        secBox.innerHTML = `
+            <div><strong>اسم السكرتير:</strong> ${sec.name || "حساب سكرتير"}</div>
+            <div><strong>البريد / الحساب:</strong> ${sec.email || sec.username || "—"}</div>
+            <div><strong>كلمة المرور:</strong> ${sec.password || "محفوظة"}</div>
+            <div><strong>الحالة:</strong> ${sec.active === false ? "معطّل" : "مفعّل"}</div>
+        `;
+    } else {
+        secBox.innerHTML = `<span style="color:#64748b;">لا يوجد حساب سكرتير مضاف لهذا المشترك حالياً.</span>`;
+    }
+};
+
+window.closeSubscriberDetailsModal = function() {
+    const modal = document.getElementById("subscriberDetailsModal");
+    if (modal) modal.style.display = "none";
+};
+
+window.closeSubscriberDetailsOnBackdrop = function(event) {
+    if (event.target && event.target.id === "subscriberDetailsModal") {
+        closeSubscriberDetailsModal();
+    }
+};
+
+window.triggerSubscriberRenewal = function(uid, email, days) {
+    if (typeof window.renewUserSubscription === "function") {
+        window.renewUserSubscription(uid, days, email);
+    } else if (typeof window.extendUserSubscription === "function") {
+        window.extendUserSubscription(uid, days, email);
+    } else {
+        alert(`تم اختيار تجديد الاشتراك لمدة (${days} يوم) لحساب: ${email}`);
+    }
+};
+
+window.triggerSubscriberPhotoFromModal = function(uid, email, encodedKey) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.onchange = async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const savedImg = await window.uploadDoctorAvatarByFounder(file, uid, email, null);
+        if (savedImg) {
+            const k = decodeURIComponent(encodedKey || "");
+            if (_subscribersDirectoryCache[k]) {
+                _subscribersDirectoryCache[k].doctorAvatarBase64 = savedImg;
+            }
+            const list = Object.values(_subscribersDirectoryCache);
+            window.renderSubscribersIconsGrid(list);
+            window.openSubscriberDetailsModal(encodedKey);
+        }
+    };
+    input.click();
+};
+
+window.triggerSubscriberEditNameFromModal = async function(uid, email, encodedKey) {
+    const k = decodeURIComponent(encodedKey || "");
+    const currentSub = _subscribersDirectoryCache[k] || {};
+    const newName = prompt("أدخل الاسم الجديد للمشترك:", currentSub.name || currentSub.displayName || "");
+    if (!newName || !newName.trim()) return;
+
+    if (typeof window.updateSubscriberName === "function") {
+        await window.updateSubscriberName(uid, newName.trim(), email);
+    } else if (typeof firebase !== "undefined" && firebase.firestore) {
+        const db = firebase.firestore();
+        const found = await resolveSubscriberDocRef(db, uid, email);
+        if (found && found.ref) {
+            await found.ref.set({ name: newName.trim() }, { merge: true });
+        }
+    }
+    currentSub.name = newName.trim();
+    window.renderSubscribersIconsGrid(Object.values(_subscribersDirectoryCache));
+    window.openSubscriberDetailsModal(encodedKey);
+};
+
+window.triggerSubscriberDeleteFromModal = function(uid, email) {
+    if (typeof window.executeFounderDeleteAccount === "function") {
+        window.executeFounderDeleteAccount(uid, email);
+    } else if (typeof window.deleteSubscriberAccount === "function") {
+        window.deleteSubscriberAccount(uid, email);
+    } else {
+        alert(`يرجى ربط دالة الحذف لحساب: ${email}`);
+    }
+};
 
 function renderFounderDoctorAvatarBox() {
     if (!isDoctorAvatarFounder()) return;
