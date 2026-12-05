@@ -878,6 +878,10 @@ function goBackScreen() {
 
 window.addEventListener('popstate', function (event) {
     event.preventDefault();
+    if (document.getElementById('subscriberDetailsModal') && document.getElementById('subscriberDetailsModal').style.display === 'flex') {
+        if (typeof closeSubscriberDetailsModal === 'function') closeSubscriberDetailsModal();
+        return;
+    }
     if (document.getElementById('founderUploadAvatarModal') && document.getElementById('founderUploadAvatarModal').style.display === 'flex') {
         closeFounderUploadAvatarModal();
         return;
@@ -2093,24 +2097,38 @@ function saveRxTemplateImage() {
 function openNetworkHierarchy() {
     navigateTo('networkScreen', 'قاعدة بيانات المشتركين', 'إدارة الاشتراكات والتجديد المركزي');
     const container = document.getElementById('networkTreeContainer');
-    container.innerHTML = '<p style="text-align:center; color:#64748b;">جاري تحميل المشتركين...</p>';
+    const gridContainer = document.getElementById('subscribersGridContainer');
+
+    if (container) {
+        container.innerHTML = '<p style="text-align:center; color:#64748b;">جاري تحميل المشتركين...</p>';
+    }
+    if (gridContainer) {
+        gridContainer.innerHTML = '';
+    }
 
     if (!navigator.onLine) {
-        container.innerHTML = '<p style="text-align:center; color:#b91c1c;">الاتصال بالإنترنت مطلوب.</p>';
+        if (container) container.innerHTML = '<p style="text-align:center; color:#b91c1c;">الاتصال بالإنترنت مطلوب.</p>';
         return;
     }
 
     db.collection('network_hierarchy').get().then(snapshot => {
         if (snapshot.empty) {
-            container.innerHTML = '<p style="text-align:center; color:#64748b;">لا يوجد مشتركين حالياً.</p>';
+            if (container) container.innerHTML = '<p style="text-align:center; color:#64748b;">لا يوجد مشتركين حالياً.</p>';
+            if (typeof window.renderSubscribersIconsGrid === 'function') {
+                window.renderSubscribersIconsGrid([]);
+            }
             return;
         }
 
         let usersList = [];
         snapshot.forEach(doc => {
-            let data = doc.data();
+            let data = doc.data() || {};
             if (data.deletedByFounder === true || data.isDeleted === true || data.accountStatus === 'deleted') return;
+            if (data.role === 'Secretary Node') return;
+
             data.uid = doc.id;
+            data.id = doc.id;
+            data.name = data.doctorName || data.name || data.displayName || data.email || 'حساب مشترك';
 
             let daysLeft = 0;
             if (data.expiryDate) {
@@ -2119,81 +2137,47 @@ function openNetworkHierarchy() {
                 if (daysLeft < 0) daysLeft = 0;
             }
             data.calculatedDaysLeft = daysLeft;
+            data.remainingDays = daysLeft;
+
+            const secEmail = data.secretaryEmail || data.secretaryPhone || '';
+            if (secEmail || data.secretaryPassword) {
+                data.secretaryAccount = {
+                    name: data.secretaryName || 'حساب سكرتير',
+                    email: secEmail,
+                    password: data.secretaryPassword || '',
+                    active: true
+                };
+            }
+
             usersList.push(data);
         });
 
         usersList.sort((a, b) => a.calculatedDaysLeft - b.calculatedDaysLeft);
 
-        container.innerHTML = '';
-
-        usersList.forEach(data => {
-            const nodeUid = data.uid;
-            const userEmail = data.email || data.secretaryEmail || 'مستخدم';
-            const currentDocName = data.doctorName || 'غير مسجل';
-            const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
-            const isFounder = userEmail.toLowerCase() === founderMail || userEmail.toLowerCase() === "qqasim714@gmail.com";
-            const hasAvatar = !!(data.doctorAvatarBase64 || data.avatarUrl);
-
-            if (data.role === 'Secretary Node') return;
-
-            const card = document.createElement('div');
-            card.className = 'node-card';
-            card.style.cssText = 'display:flex; flex-direction:column; margin-bottom:12px; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; gap:8px;';
-
-            let daysBadgeColor = data.calculatedDaysLeft <= 7 ? '#fee2e2' : '#f0fdfa';
-            let daysTextColor = data.calculatedDaysLeft <= 7 ? '#b91c1c' : '#0f766e';
-
-            let actionsHtml = '';
-            if (!isFounder) {
-                const safeName = String(currentDocName).replace(/'/g, "\\'");
-                const safeEmail = String(userEmail).replace(/'/g, "\\'");
-                actionsHtml = `
-                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; border-top:1px dashed #cbd5e1; padding-top:8px;">
-                        <button type="button" onclick="promptFounderUploadAvatar('${nodeUid}', '${safeName}', '${safeEmail}')" style="background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-image"></i> ${hasAvatar ? 'تغيير صورة الدكتور' : 'إضافة صورة للدكتور'}</button>
-                        <button type="button" onclick="founderExtendSubscription('${nodeUid}', 7)" style="background:#e0f2fe; color:#0369a1; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-plus"></i> أسبوع (7 أيام)</button>
-                        <button type="button" onclick="founderExtendSubscription('${nodeUid}', 14)" style="background:#ccfbf1; color:#0f766e; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-plus"></i> أسبوعين (14 يوم)</button>
-                        <button type="button" onclick="founderExtendSubscription('${nodeUid}', 365)" style="background:#fef3c7; color:#d97706; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer; font-weight:700;"><i class="fa-solid fa-calendar-days"></i> سنة (365 يوم)</button>
-                        <button type="button" onclick="promptFounderEditName('${nodeUid}', '${safeName}', '${safeEmail}')" style="background:#f1f5f9; color:#334155; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;"><i class="fa-solid fa-pen"></i> تعديل الاسم</button>
-                        <button type="button" onclick="promptFounderDeleteNode('${nodeUid}', '${safeEmail}')" style="background:#fee2e2; color:#ef4444; border:none; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;"><i class="fa-solid fa-trash"></i> حذف</button>
-                    </div>
-                `;
+        if (container) {
+            container.innerHTML = '';
+            if (typeof renderFounderDoctorAvatarBox === 'function') {
+                renderFounderDoctorAvatarBox();
             }
+        }
 
-            const avatarThumbHtml = hasAvatar
-                ? `<img src="${data.doctorAvatarBase64 || data.avatarUrl}" alt="Avatar" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:1.5px solid #0d9488; flex-shrink:0;">`
-                : `<span style="width:38px; height:38px; border-radius:50%; background:#e2e8f0; color:#475569; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fa-solid fa-user-doctor"></i></span>`;
-
-            card.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                    <div class="node-info" style="display:flex; align-items:flex-start; gap:10px;">
-                        ${avatarThumbHtml}
-                        <div>
-                            <h5 style="margin:0; font-size:0.9rem; color:#0f172a;">${currentDocName}</h5>
-                            <p style="margin:2px 0; font-size:0.78rem; color:#64748b;"><i class="fa-solid fa-envelope"></i> ${userEmail}</p>
-                            <p style="margin:0; font-size:0.75rem; color:#64748b;"><b>كلمة المرور:</b> ${data.password || 'N/A'}</p>
-                        </div>
-                    </div>
-                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
-                        <span style="font-size:0.78rem; padding:3px 8px; background:${daysBadgeColor}; color:${daysTextColor}; border-radius:6px; font-weight:800;">
-                            ⏳ المتبقي: ${data.calculatedDaysLeft} يوم
-                        </span>
-                        <span style="font-size:0.68rem; color:#94a3b8;">${data.expiryDate ? 'ينتهي في: ' + data.expiryDate.split('T')[0] : 'غير مفعل'}</span>
-                    </div>
-                </div>
-                ${actionsHtml}
-            `;
-            container.appendChild(card);
-        });
+        if (typeof window.renderSubscribersIconsGrid === 'function') {
+            window.renderSubscribersIconsGrid(usersList);
+        } else if (container) {
+            container.innerHTML = '<p style="text-align:center; color:#b91c1c;">تعذر تهيئة شبكة الأيقونات.</p>';
+        }
     }).catch(err => {
-        container.innerHTML = '<p style="text-align:center; color:#b91c1c;">خطأ في تحميل بيانات المشتركين.</p>';
+        if (container) {
+            container.innerHTML = '<p style="text-align:center; color:#b91c1c;">خطأ في تحميل بيانات المشتركين.</p>';
+        }
         console.error("Network load error:", err);
     });
 }
 
-async function founderExtendSubscription(targetUid, daysToAdd) {
+async function founderExtendSubscription(targetUid, daysToAdd, silentRefresh = false) {
     if (!navigator.onLine) {
         alert('الاتصال بالإنترنت مطلوب لتجديد الاشتراك.');
-        return;
+        return false;
     }
 
     try {
@@ -2202,7 +2186,7 @@ async function founderExtendSubscription(targetUid, daysToAdd) {
 
         if (!docSnap.exists) {
             alert('لم يتم العثور على بيانات هذا المستخدم.');
-            return;
+            return false;
         }
 
         const userData = docSnap.data();
@@ -2225,13 +2209,44 @@ async function founderExtendSubscription(targetUid, daysToAdd) {
             extendedByFounderAt: new Date().toISOString()
         }, { merge: true });
 
-        alert(`✅ تم تجديد الاشتراك بنجاح وإضافة (${daysToAdd} يوم) للمشترك!`);
+        if (!silentRefresh) {
+            alert(`✅ تم تجديد الاشتراك بنجاح وإضافة (${daysToAdd} يوم) للمشترك!`);
+        }
         openNetworkHierarchy();
+        return true;
 
     } catch (err) {
         alert('خطأ أثناء التجديد: ' + err.message);
+        return false;
     }
 }
+
+window.renewUserSubscription = async function(uid, days, email = '') {
+    if (!uid) return;
+    const ok = await founderExtendSubscription(uid, Number(days), true);
+    if (ok) {
+        alert(`✅ تم تجديد الاشتراك وإضافة (${days} يوم) للحساب ${email || uid}.`);
+        if (typeof window.closeSubscriberDetailsModal === 'function') {
+            window.closeSubscriberDetailsModal();
+        }
+    }
+};
+
+window.updateSubscriberName = async function(uid, newName, email = '') {
+    if (!uid || !newName) return;
+    if (!navigator.onLine) {
+        alert('الاتصال بالإنترنت مطلوب لتحديث الاسم.');
+        return;
+    }
+    try {
+        await db.collection('network_hierarchy').doc(String(uid)).set({
+            doctorName: String(newName).trim()
+        }, { merge: true });
+        openNetworkHierarchy();
+    } catch (err) {
+        alert('خطأ أثناء تحديث الاسم: ' + err.message);
+    }
+};
 
 function promptFounderEditName(nodeUid, currentName, userEmail) {
     targetNodeUidForNameEdit = nodeUid;
@@ -2332,10 +2347,30 @@ function closeFounderDeleteModal() {
     targetNodeEmailToDelete = null;
 }
 
-async function executeFounderDeleteAccount() {
+async function executeFounderDeleteAccount(directUid = null, directEmail = null) {
+    if (directUid) {
+        targetNodeUidToDelete = directUid;
+    }
+    if (directEmail !== null && directEmail !== undefined) {
+        targetNodeEmailToDelete = directEmail;
+    }
+
     const passInput = document.getElementById('founderConfirmPassInput');
-    const inputPass = passInput ? passInput.value : "";
-    if (!inputPass) return;
+    let inputPass = passInput ? passInput.value : "";
+
+    if (!inputPass && !isCurrentUserFounder()) {
+        return;
+    }
+
+    if (!inputPass && isCurrentUserFounder()) {
+        const founderDoc = await db.collection('network_hierarchy').doc(currentUserId).get().catch(() => null);
+        const storedFounderPass = founderDoc && founderDoc.exists ? founderDoc.data().password : '';
+        if (storedFounderPass) {
+            const entered = prompt('أدخل كلمة مرور المؤسس لتأكيد حذف الحساب:');
+            if (!entered) return;
+            inputPass = entered;
+        }
+    }
 
     try {
         const founderDoc = await db.collection('network_hierarchy').doc(currentUserId).get();
@@ -2372,6 +2407,9 @@ async function executeFounderDeleteAccount() {
         const authRes = await invokeCloudDeleteAuthUser(targetUid, targetEmail);
 
         closeFounderDeleteModal();
+        if (typeof window.closeSubscriberDetailsModal === 'function') {
+            window.closeSubscriberDetailsModal();
+        }
         if (authRes && authRes.success) {
             alert('✅ تم حذف الحساب وإرسال إشعار الحذف وتسجيل الخروج للمستخدم وحذفه من Firebase Auth.');
         } else {
@@ -2382,6 +2420,7 @@ async function executeFounderDeleteAccount() {
         alert('Error: ' + e.message);
     }
 }
+window.executeFounderDeleteAccount = executeFounderDeleteAccount;
 
 function openAnalyticsDashboard() {
     navigateTo('analyticsScreen', 'Clinic Analytics', 'Smart performance');
