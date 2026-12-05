@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Complete, Unified & Updated Script (v17.85 - Fixed Medical History Labels & Grid + Founder Storage + Doctor Avatar Sync + Isolated RX per Account)
+// Clinic Master System - Complete, Unified & Updated Script (v17.85 - Fixed Medical History Labels & Grid + Founder Storage + Doctor Avatar Sync + Isolated RX per Account + Instant Founder Account Deletion Notice & Logout)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -9,6 +9,155 @@ window.targetNodeUidForAvatar = window.targetNodeUidForAvatar || null;
 window.targetNodeEmailForAvatar = window.targetNodeEmailForAvatar || null;
 
 let _doctorHeaderAvatarUnsubscribe = null;
+let _accountDeletionWatcherUnsubscribe = null;
+let _isForcedDeletionLogoutInProgress = false;
+
+const FOUNDER_DELETED_NOTICE_STORAGE_KEY = 'clinic_founder_deleted_notice_msg';
+const DEFAULT_FOUNDER_DELETED_MESSAGE = 'تم حذف الحساب بواسطة المؤسس';
+
+// ==========================================
+// Founder Account Deletion Notice & Forced Logout Helpers
+// ==========================================
+function renderFounderDeletedNoticeOnAuthScreen() {
+    const authScreen = document.getElementById('authScreen');
+    if (!authScreen) return;
+
+    const msg = sessionStorage.getItem(FOUNDER_DELETED_NOTICE_STORAGE_KEY) || localStorage.getItem(FOUNDER_DELETED_NOTICE_STORAGE_KEY) || '';
+    let banner = document.getElementById('founderDeletedAccountBanner');
+
+    if (!msg) {
+        if (banner) banner.remove();
+        return;
+    }
+
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'founderDeletedAccountBanner';
+        banner.style.cssText = 'background:#fef2f2; color:#991b1b; border:1.5px solid #f87171; border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:0.88rem; font-weight:800; text-align:center; box-shadow:0 4px 12px rgba(220,38,38,0.12); direction:rtl;';
+        const targetBox = authScreen.querySelector('.auth-card, .login-box, form') || authScreen.firstElementChild || authScreen;
+        targetBox.insertBefore(banner, targetBox.firstChild);
+    }
+
+    banner.innerHTML = `<i class="fa-solid fa-user-slash" style="margin-left:6px; color:#dc2626;"></i> ${msg}`;
+
+    sessionStorage.removeItem(FOUNDER_DELETED_NOTICE_STORAGE_KEY);
+    localStorage.removeItem(FOUNDER_DELETED_NOTICE_STORAGE_KEY);
+}
+
+function triggerForcedLogoutWithFounderNotice(customMessage = DEFAULT_FOUNDER_DELETED_MESSAGE) {
+    if (_isForcedDeletionLogoutInProgress) return;
+    _isForcedDeletionLogoutInProgress = true;
+
+    const finalMsg = customMessage || DEFAULT_FOUNDER_DELETED_MESSAGE;
+    try {
+        sessionStorage.setItem(FOUNDER_DELETED_NOTICE_STORAGE_KEY, finalMsg);
+        localStorage.setItem(FOUNDER_DELETED_NOTICE_STORAGE_KEY, finalMsg);
+    } catch (e) {}
+
+    if (typeof _accountDeletionWatcherUnsubscribe === 'function') {
+        try { _accountDeletionWatcherUnsubscribe(); } catch (e) {}
+        _accountDeletionWatcherUnsubscribe = null;
+    }
+    if (typeof patientsListenerUnsubscribe === 'function') {
+        try { patientsListenerUnsubscribe(); } catch (e) {}
+        patientsListenerUnsubscribe = null;
+    }
+    if (typeof _doctorHeaderAvatarUnsubscribe === 'function') {
+        try { _doctorHeaderAvatarUnsubscribe(); } catch (e) {}
+        _doctorHeaderAvatarUnsubscribe = null;
+    }
+
+    if (typeof clearSharedRxCacheOnAccountSwitch === 'function') {
+        clearSharedRxCacheOnAccountSwitch();
+    }
+
+    const cleanupAndShowAuth = () => {
+        currentUserId = null;
+        isUserSecretary = false;
+        isSubscriptionExpired = false;
+        if (typeof currentDoctorRxImage !== 'undefined') currentDoctorRxImage = '';
+        if (typeof patients !== 'undefined') patients = [];
+        if (typeof trashBin !== 'undefined') trashBin = [];
+        sessionStorage.removeItem('target_doctor_uid');
+
+        if (typeof renderDoctorHeaderAvatarImage === 'function') {
+            renderDoctorHeaderAvatarImage('');
+        }
+
+        const appCont = document.getElementById('appContainer');
+        const activScreen = document.getElementById('activationScreen');
+        const authScreen = document.getElementById('authScreen');
+        if (appCont) appCont.style.display = 'none';
+        if (activScreen) activScreen.style.display = 'none';
+        if (authScreen) authScreen.style.display = 'flex';
+
+        renderFounderDeletedNoticeOnAuthScreen();
+        _isForcedDeletionLogoutInProgress = false;
+    };
+
+    if (typeof auth !== 'undefined' && auth && typeof auth.signOut === 'function') {
+        auth.signOut().then(cleanupAndShowAuth).catch(cleanupAndShowAuth);
+    } else {
+        cleanupAndShowAuth();
+    }
+}
+
+function startAccountDeletionWatcher(uid, emailLower = '') {
+    if (typeof _accountDeletionWatcherUnsubscribe === 'function') {
+        try { _accountDeletionWatcherUnsubscribe(); } catch (e) {}
+        _accountDeletionWatcherUnsubscribe = null;
+    }
+
+    if (!uid || typeof db === 'undefined' || !db || isCurrentUserFounder()) {
+        return;
+    }
+
+    let hierarchyInitialized = false;
+    let hierarchySawDoc = false;
+
+    const unsubDeletedByUid = db.collection('deleted_accounts').doc(String(uid)).onSnapshot((snap) => {
+        if (snap.exists) {
+            const d = snap.data() || {};
+            triggerForcedLogoutWithFounderNotice(d.message || DEFAULT_FOUNDER_DELETED_MESSAGE);
+        }
+    }, () => {});
+
+    let unsubDeletedByEmail = null;
+    if (emailLower) {
+        unsubDeletedByEmail = db.collection('deleted_accounts').where('email', '==', emailLower).onSnapshot((querySnap) => {
+            if (!querySnap.empty) {
+                const firstDoc = querySnap.docs[0].data() || {};
+                triggerForcedLogoutWithFounderNotice(firstDoc.message || DEFAULT_FOUNDER_DELETED_MESSAGE);
+            }
+        }, () => {});
+    }
+
+    const unsubHierarchyDoc = db.collection('network_hierarchy').doc(String(uid)).onSnapshot((snap) => {
+        if (snap.exists) {
+            hierarchySawDoc = true;
+            const d = snap.data() || {};
+            if (d.deletedByFounder === true || d.isDeleted === true || d.accountStatus === 'deleted') {
+                triggerForcedLogoutWithFounderNotice(d.deleteMessage || DEFAULT_FOUNDER_DELETED_MESSAGE);
+            }
+        } else if (hierarchyInitialized && hierarchySawDoc) {
+            db.collection('deleted_accounts').doc(String(uid)).get().then((delSnap) => {
+                const delMsg = delSnap.exists && delSnap.data() && delSnap.data().message
+                    ? delSnap.data().message
+                    : DEFAULT_FOUNDER_DELETED_MESSAGE;
+                triggerForcedLogoutWithFounderNotice(delMsg);
+            }).catch(() => {
+                triggerForcedLogoutWithFounderNotice(DEFAULT_FOUNDER_DELETED_MESSAGE);
+            });
+        }
+        hierarchyInitialized = true;
+    }, () => {});
+
+    _accountDeletionWatcherUnsubscribe = () => {
+        try { unsubDeletedByUid(); } catch (e) {}
+        try { if (unsubDeletedByEmail) unsubDeletedByEmail(); } catch (e) {}
+        try { unsubHierarchyDoc(); } catch (e) {}
+    };
+}
 
 // ==========================================
 // Account-Isolated RX Helpers (Image, Layout & Paper Size per ownerUid)
@@ -780,6 +929,7 @@ window.addEventListener("DOMContentLoaded", () => {
     applyLanguage();
     applyDarkModeState();
     applyCompactMedicalHistoryLayout();
+    renderFounderDeletedNoticeOnAuthScreen();
 
     const cachedAnyAvatar = localStorage.getItem('clinic_doctor_avatar');
     if (cachedAnyAvatar) {
@@ -800,13 +950,37 @@ window.addEventListener("DOMContentLoaded", () => {
         const authScreen = document.getElementById('authScreen');
 
         if (user) {
+            const userEmailLower = user.email ? user.email.toLowerCase() : '';
+            const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
+            const isFounderUser = userEmailLower === founderMail || userEmailLower === "qqasim714@gmail.com";
+
+            if (!isFounderUser && typeof db !== 'undefined' && db) {
+                try {
+                    const delByUid = await db.collection('deleted_accounts').doc(user.uid).get();
+                    if (delByUid.exists) {
+                        const dMsg = (delByUid.data() && delByUid.data().message) || DEFAULT_FOUNDER_DELETED_MESSAGE;
+                        triggerForcedLogoutWithFounderNotice(dMsg);
+                        return;
+                    }
+                    if (userEmailLower) {
+                        const delByEmail = await db.collection('deleted_accounts').where('email', '==', userEmailLower).get();
+                        if (!delByEmail.empty) {
+                            const dMsg = (delByEmail.docs[0].data() && delByEmail.docs[0].data().message) || DEFAULT_FOUNDER_DELETED_MESSAGE;
+                            triggerForcedLogoutWithFounderNotice(dMsg);
+                            return;
+                        }
+                    }
+                } catch (delCheckErr) {
+                    console.warn('Deleted account pre-check warning:', delCheckErr);
+                }
+            }
+
             clearSharedRxCacheOnAccountSwitch();
             currentUserId = user.uid;
             let dataOwnerUid = user.uid;
             isUserSecretary = false;
 
             try {
-                const userEmailLower = user.email ? user.email.toLowerCase() : '';
                 const phoneOnly = userEmailLower.replace('@clinic.com', '');
 
                 let secQuery = await db.collection('network_hierarchy').where('secretaryEmail', '==', userEmailLower).get();
@@ -837,6 +1011,10 @@ window.addEventListener("DOMContentLoaded", () => {
             } catch (e) {
                 console.log("Secretary query error:", e);
                 sessionStorage.setItem('target_doctor_uid', user.uid);
+            }
+
+            if (!isFounderUser) {
+                startAccountDeletionWatcher(user.uid, userEmailLower);
             }
 
             currentDoctorRxImage = loadRxTemplateForOwner(dataOwnerUid);
@@ -918,8 +1096,7 @@ window.addEventListener("DOMContentLoaded", () => {
                     }
                 }, err => console.log("Real-time listener error:", err));
 
-            const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
-            if (user.email && (user.email.toLowerCase() === founderMail || user.email.toLowerCase() === "qqasim714@gmail.com")) {
+            if (isFounderUser) {
                 setupFounderInterfaceAfterAuth();
             } else {
                 checkUserSubscriptionStatus(user.uid, isUserSecretary);
@@ -931,6 +1108,10 @@ window.addEventListener("DOMContentLoaded", () => {
                 _doctorHeaderAvatarUnsubscribe();
                 _doctorHeaderAvatarUnsubscribe = null;
             }
+            if (typeof _accountDeletionWatcherUnsubscribe === 'function') {
+                _accountDeletionWatcherUnsubscribe();
+                _accountDeletionWatcherUnsubscribe = null;
+            }
             clearSharedRxCacheOnAccountSwitch();
             currentDoctorRxImage = '';
             renderDoctorHeaderAvatarImage('');
@@ -941,6 +1122,7 @@ window.addEventListener("DOMContentLoaded", () => {
             if (activScreen) activScreen.style.display = 'none';
             if (appCont) appCont.style.display = 'none';
             if (authScreen) authScreen.style.display = 'flex';
+            renderFounderDeletedNoticeOnAuthScreen();
             updateFounderStorageVisibility();
         }
     });
@@ -1306,6 +1488,8 @@ async function handleAuthSubmit() {
                 sessionStorage.setItem('target_doctor_uid', currentUserId);
 
                 try {
+                    await db.collection('deleted_accounts').doc(currentUserId).delete().catch(() => {});
+
                     let initialExpiry = new Date();
                     initialExpiry.setDate(initialExpiry.getDate() + 14);
 
@@ -1315,6 +1499,7 @@ async function handleAuthSubmit() {
                         password: pass,
                         role: finalEmail.toLowerCase() === founderMail ? 'Founder' : 'Client Node',
                         isActivated: true,
+                        deletedByFounder: false,
                         expiryDate: initialExpiry.toISOString(),
                         doctorName: "نظام عيادة ماستر",
                         createdAt: new Date().toISOString()
@@ -1329,6 +1514,7 @@ async function handleAuthSubmit() {
                     localStorage.setItem('sub_expiry_' + res.user.uid, expiryDate.toISOString());
                     setupFounderInterfaceAfterAuth();
                 } else {
+                    startAccountDeletionWatcher(res.user.uid, finalEmail.toLowerCase());
                     let defaultExp = new Date();
                     defaultExp.setDate(defaultExp.getDate() + 14);
                     localStorage.setItem('sub_expiry_' + res.user.uid, defaultExp.toISOString());
@@ -1349,8 +1535,39 @@ async function handleAuthSubmit() {
             }
         }
 
+        const loginEmailLower = String(loginEmail).toLowerCase();
+        const isFounderLogin = loginEmailLower === founderMail || loginEmailLower === "qqasim714@gmail.com";
+
+        if (!isFounderLogin && typeof db !== 'undefined' && db) {
+            try {
+                const delByEmail = await db.collection('deleted_accounts').where('email', '==', loginEmailLower).get();
+                if (!delByEmail.empty) {
+                    const dMsg = (delByEmail.docs[0].data() && delByEmail.docs[0].data().message) || DEFAULT_FOUNDER_DELETED_MESSAGE;
+                    try {
+                        sessionStorage.setItem(FOUNDER_DELETED_NOTICE_STORAGE_KEY, dMsg);
+                        localStorage.setItem(FOUNDER_DELETED_NOTICE_STORAGE_KEY, dMsg);
+                    } catch (e) {}
+                    renderFounderDeletedNoticeOnAuthScreen();
+                    return;
+                }
+            } catch (preDelErr) {
+                console.warn('Pre-login deleted check warning:', preDelErr);
+            }
+        }
+
         auth.signInWithEmailAndPassword(loginEmail, pass)
             .then(async res => {
+                if (!isFounderLogin && typeof db !== 'undefined' && db) {
+                    try {
+                        const delSnap = await db.collection('deleted_accounts').doc(res.user.uid).get();
+                        if (delSnap.exists) {
+                            const dMsg = (delSnap.data() && delSnap.data().message) || DEFAULT_FOUNDER_DELETED_MESSAGE;
+                            triggerForcedLogoutWithFounderNotice(dMsg);
+                            return;
+                        }
+                    } catch (e) {}
+                }
+
                 clearSharedRxCacheOnAccountSwitch();
                 currentDoctorRxImage = '';
                 currentUserId = res.user.uid;
@@ -1358,7 +1575,7 @@ async function handleAuthSubmit() {
                 let isSec = false;
 
                 try {
-                    const secQuery = await db.collection('network_hierarchy').where('secretaryEmail', '==', loginEmail.toLowerCase()).get();
+                    const secQuery = await db.collection('network_hierarchy').where('secretaryEmail', '==', loginEmailLower).get();
                     if (!secQuery.empty) {
                         const doctorDoc = secQuery.docs[0];
                         dataOwnerUid = doctorDoc.id;
@@ -1379,6 +1596,10 @@ async function handleAuthSubmit() {
                     sessionStorage.setItem('target_doctor_uid', res.user.uid);
                 }
 
+                if (!isFounderLogin) {
+                    startAccountDeletionWatcher(res.user.uid, loginEmailLower);
+                }
+
                 currentDoctorRxImage = loadRxTemplateForOwner(dataOwnerUid);
                 subscribeToDoctorAvatarRealtime(dataOwnerUid);
                 await loadDoctorBranding(dataOwnerUid);
@@ -1395,7 +1616,7 @@ async function handleAuthSubmit() {
                     isUserSecretary = true;
                     applySecretaryUIVisibility();
                     restorePreviousScreenState();
-                } else if (loginEmail.toLowerCase() === founderMail || loginEmail.toLowerCase() === "qqasim714@gmail.com") {
+                } else if (isFounderLogin) {
                     setupFounderInterfaceAfterAuth();
                 } else {
                     checkUserSubscriptionStatus(res.user.uid, false);
@@ -1654,6 +1875,10 @@ function logoutUser() {
     if (typeof _doctorHeaderAvatarUnsubscribe === 'function') {
         _doctorHeaderAvatarUnsubscribe();
         _doctorHeaderAvatarUnsubscribe = null;
+    }
+    if (typeof _accountDeletionWatcherUnsubscribe === 'function') {
+        _accountDeletionWatcherUnsubscribe();
+        _accountDeletionWatcherUnsubscribe = null;
     }
     renderDoctorHeaderAvatarImage('');
     auth.signOut().then(() => {
@@ -1932,6 +2157,7 @@ function openNetworkHierarchy() {
         let usersList = [];
         snapshot.forEach(doc => {
             let data = doc.data();
+            if (data.deletedByFounder === true || data.isDeleted === true || data.accountStatus === 'deleted') return;
             data.uid = doc.id;
 
             let daysLeft = 0;
@@ -2167,10 +2393,30 @@ async function executeFounderDeleteAccount() {
         }
 
         if (!targetNodeUidToDelete) return;
-        await db.collection('network_hierarchy').doc(targetNodeUidToDelete).delete();
+        const targetUid = String(targetNodeUidToDelete);
+        const targetEmail = String(targetNodeEmailToDelete || '').toLowerCase();
+
+        await db.collection('deleted_accounts').doc(targetUid).set({
+            uid: targetUid,
+            email: targetEmail,
+            reason: 'deleted_by_founder',
+            message: DEFAULT_FOUNDER_DELETED_MESSAGE,
+            deletedBy: currentUserId || 'founder',
+            deletedAt: new Date().toISOString()
+        }, { merge: true });
+
+        await db.collection('network_hierarchy').doc(targetUid).set({
+            deletedByFounder: true,
+            isDeleted: true,
+            accountStatus: 'deleted',
+            deleteMessage: DEFAULT_FOUNDER_DELETED_MESSAGE,
+            deletedAt: new Date().toISOString()
+        }, { merge: true });
+
+        await db.collection('network_hierarchy').doc(targetUid).delete();
 
         closeFounderDeleteModal();
-        alert('Account deleted.');
+        alert('تم حذف الحساب وإرسال إشعار الحذف وتسجيل الخروج للمستخدم.');
         openNetworkHierarchy();
     } catch (e) {
         alert('Error: ' + e.message);
