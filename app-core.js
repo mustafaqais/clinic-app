@@ -42,6 +42,30 @@ async function deleteFirestoreSubcollection(colRef, batchSize = 50) {
 }
 
 // ==========================================
+// Pending Activation Notice (Activated via Subscribers DB)
+// ==========================================
+function showPendingActivationNotice(messageText = 'تم إنشاء الحساب بنجاح، وهو بانتظار التفعيل من قبل إدارة النظام عبر قاعدة بيانات المشتركين.') {
+    const authScreen = document.getElementById('authScreen');
+    const activScreen = document.getElementById('activationScreen');
+    const appCont = document.getElementById('appContainer');
+
+    if (appCont) appCont.style.display = 'none';
+    if (activScreen) activScreen.style.display = 'none';
+    if (authScreen) {
+        authScreen.style.display = 'flex';
+        let noticeEl = document.getElementById('pendingActivationBanner');
+        if (!noticeEl) {
+            noticeEl = document.createElement('div');
+            noticeEl.id = 'pendingActivationBanner';
+            noticeEl.style.cssText = 'background:#fffbeb; color:#92400e; border:1.5px solid #f59e0b; border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:0.86rem; font-weight:800; text-align:center; direction:rtl;';
+            const targetBox = authScreen.querySelector('.auth-card, .login-box, form') || authScreen.firstElementChild || authScreen;
+            targetBox.insertBefore(noticeEl, targetBox.firstChild);
+        }
+        noticeEl.innerHTML = `<i class="fa-solid fa-hourglass-half" style="margin-left:6px; color:#d97706;"></i> ${messageText}`;
+    }
+}
+
+// ==========================================
 // Founder Account Deletion Notice & Forced Logout Helpers
 // ==========================================
 function renderFounderDeletedNoticeOnAuthScreen() {
@@ -1196,15 +1220,22 @@ async function loadDoctorBranding(ownerUid) {
 
 async function checkUserSubscriptionStatus(uid, isSecretary = false) {
     let expiryDateStr = localStorage.getItem('sub_expiry_' + uid);
+    let isActivatedFlag = localStorage.getItem('sub_activated_' + uid) === 'true';
 
     if (navigator.onLine) {
         try {
             const docRef = await db.collection('network_hierarchy').doc(uid).get();
             if (docRef.exists) {
-                const data = docRef.data();
-                if (data.expiryDate) {
-                    expiryDateStr = data.expiryDate;
+                const data = docRef.data() || {};
+                isActivatedFlag = data.isActivated === true;
+                expiryDateStr = data.expiryDate || null;
+
+                if (isActivatedFlag && expiryDateStr) {
+                    localStorage.setItem('sub_activated_' + uid, 'true');
                     localStorage.setItem('sub_expiry_' + uid, expiryDateStr);
+                } else {
+                    localStorage.removeItem('sub_activated_' + uid);
+                    localStorage.removeItem('sub_expiry_' + uid);
                 }
             }
         } catch (e) {
@@ -1213,16 +1244,19 @@ async function checkUserSubscriptionStatus(uid, isSecretary = false) {
     }
 
     if (isSecretary) {
-        setupClientInterfaceAfterAuth(null, true);
+        setupClientInterfaceAfterAuth(expiryDateStr, true);
         return;
     }
 
-    if (expiryDateStr && new Date().getTime() < new Date(expiryDateStr).getTime()) {
+    if (isActivatedFlag && expiryDateStr && new Date().getTime() < new Date(expiryDateStr).getTime()) {
         isSubscriptionExpired = false;
         setupClientInterfaceAfterAuth(expiryDateStr, false);
-    } else {
+    } else if (isActivatedFlag && expiryDateStr) {
         isSubscriptionExpired = true;
         setupReadOnlyModeAfterExpiration(expiryDateStr);
+    } else {
+        isSubscriptionExpired = true;
+        showPendingActivationNotice('هذا الحساب غير مفعّل بعد. يرجى تفعيله من قاعدة بيانات المشتركين.');
     }
 }
 
@@ -1527,38 +1561,52 @@ async function handleAuthSubmit() {
                 currentUserId = res.user.uid;
                 sessionStorage.setItem('target_doctor_uid', currentUserId);
 
+                const isNewFounder = finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com";
+
                 try {
                     await db.collection('deleted_accounts').doc(currentUserId).delete().catch(() => {});
 
-                    let initialExpiry = new Date();
-                    initialExpiry.setDate(initialExpiry.getDate() + 14);
+                    if (isNewFounder) {
+                        await db.collection('network_hierarchy').doc(currentUserId).set({
+                            email: finalEmail.toLowerCase(),
+                            phone: phone || identifier,
+                            password: pass,
+                            role: 'Founder',
+                            isActivated: true,
+                            deletedByFounder: false,
+                            doctorName: "نظام عيادة ماستر",
+                            createdAt: new Date().toISOString()
+                        }, { merge: true });
+                    } else {
+                        localStorage.removeItem('sub_activated_' + res.user.uid);
+                        localStorage.removeItem('sub_expiry_' + res.user.uid);
 
-                    await db.collection('network_hierarchy').doc(currentUserId).set({
-                        email: finalEmail.toLowerCase(),
-                        phone: phone || identifier,
-                        password: pass,
-                        role: finalEmail.toLowerCase() === founderMail ? 'Founder' : 'Client Node',
-                        isActivated: true,
-                        deletedByFounder: false,
-                        expiryDate: initialExpiry.toISOString(),
-                        doctorName: "نظام عيادة ماستر",
-                        createdAt: new Date().toISOString()
-                    }, { merge: true });
+                        await db.collection('network_hierarchy').doc(currentUserId).set({
+                            email: finalEmail.toLowerCase(),
+                            phone: phone || identifier,
+                            password: pass,
+                            role: 'Client Node',
+                            isActivated: false,
+                            deletedByFounder: false,
+                            expiryDate: null,
+                            doctorName: "نظام عيادة ماستر",
+                            createdAt: new Date().toISOString()
+                        }, { merge: true });
+                    }
                 } catch (err) {
                     console.log("Error:", err);
                 }
 
-                if (finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com") {
+                if (isNewFounder) {
                     const expiryDate = new Date();
                     expiryDate.setFullYear(expiryDate.getFullYear() + 10);
+                    localStorage.setItem('sub_activated_' + res.user.uid, 'true');
                     localStorage.setItem('sub_expiry_' + res.user.uid, expiryDate.toISOString());
                     setupFounderInterfaceAfterAuth();
                 } else {
                     startAccountDeletionWatcher(res.user.uid, finalEmail.toLowerCase());
-                    let defaultExp = new Date();
-                    defaultExp.setDate(defaultExp.getDate() + 14);
-                    localStorage.setItem('sub_expiry_' + res.user.uid, defaultExp.toISOString());
-                    setupClientInterfaceAfterAuth(defaultExp.toISOString(), false);
+                    isSubscriptionExpired = true;
+                    showPendingActivationNotice();
                 }
             })
             .catch(err => alert('خطأ في التسجيل: ' + err.message));
@@ -1644,13 +1692,12 @@ async function handleAuthSubmit() {
                 subscribeToDoctorAvatarRealtime(dataOwnerUid);
                 await loadDoctorBranding(dataOwnerUid);
 
-                document.getElementById('authScreen').style.display = 'none';
-                if (document.getElementById('activationScreen')) {
-                    document.getElementById('activationScreen').style.display = 'none';
-                }
-                document.getElementById('appContainer').style.display = 'flex';
-
                 if (isSec) {
+                    document.getElementById('authScreen').style.display = 'none';
+                    if (document.getElementById('activationScreen')) {
+                        document.getElementById('activationScreen').style.display = 'none';
+                    }
+                    document.getElementById('appContainer').style.display = 'flex';
                     document.getElementById('cardPermissions').style.display = 'none';
                     document.getElementById('subStatusBanner').style.display = 'none';
                     isUserSecretary = true;
@@ -2131,7 +2178,7 @@ function openNetworkHierarchy() {
             data.name = data.doctorName || data.name || data.displayName || data.email || 'حساب مشترك';
 
             let daysLeft = 0;
-            if (data.expiryDate) {
+            if (data.isActivated !== false && data.expiryDate) {
                 let diffTime = new Date(data.expiryDate).getTime() - new Date().getTime();
                 daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
                 if (daysLeft < 0) daysLeft = 0;
@@ -2210,7 +2257,7 @@ async function founderExtendSubscription(targetUid, daysToAdd, silentRefresh = f
         }, { merge: true });
 
         if (!silentRefresh) {
-            alert(`✅ تم تجديد الاشتراك بنجاح وإضافة (${daysToAdd} يوم) للمشترك!`);
+            alert(`✅ تم تفعيل/تجديد الاشتراك بنجاح وإضافة (${daysToAdd} يوم) للمشترك!`);
         }
         openNetworkHierarchy();
         return true;
@@ -2225,7 +2272,7 @@ window.renewUserSubscription = async function(uid, days, email = '') {
     if (!uid) return;
     const ok = await founderExtendSubscription(uid, Number(days), true);
     if (ok) {
-        alert(`✅ تم تجديد الاشتراك وإضافة (${days} يوم) للحساب ${email || uid}.`);
+        alert(`✅ تم تفعيل/تجديد الاشتراك وإضافة (${days} يوم) للحساب ${email || uid}.`);
         if (typeof window.closeSubscriberDetailsModal === 'function') {
             window.closeSubscriberDetailsModal();
         }
