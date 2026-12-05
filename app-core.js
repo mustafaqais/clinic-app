@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.87)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.88)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -42,9 +42,254 @@ async function deleteFirestoreSubcollection(colRef, batchSize = 50) {
 }
 
 // ==========================================
-// Viewer Mode (Unactivated New Accounts until Activated from Subscribers DB)
+// One-Time Founder Activation Codes (14d / 7d / 1y)
 // ==========================================
-function setupViewerModePendingActivation(messageText = 'أنت الآن في وضع المشاهدة — الحساب بانتظار التفعيل من قاعدة بيانات المشتركين لإدخال وحفظ ملفات المرضى.') {
+function _generateRandomCodeSegment(length = 4) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < length; i++) {
+        out += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return out;
+}
+
+function _displayGeneratedCodeInUI(code, label, days) {
+    const textSelectors = [
+        '#generatedCodeDisplay',
+        '#founderGeneratedCode',
+        '#codeGeneratorOutput',
+        '#generatedCodeText',
+        '#codeOutputBox',
+        '.generated-code-box',
+        '.generated-code-text'
+    ];
+    let updatedAny = false;
+
+    for (const sel of textSelectors) {
+        const el = document.querySelector(sel);
+        if (el) {
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                el.value = code;
+            } else {
+                el.textContent = code;
+            }
+            updatedAny = true;
+        }
+    }
+
+    const panel = document.getElementById('founderControlPanel');
+    if (panel) {
+        const candidates = panel.querySelectorAll('div, p, span, code, pre');
+        for (const node of candidates) {
+            if (node.children.length === 0) {
+                const txt = (node.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                if (txt.includes('click buttons above to generate key') || txt.startsWith('cm-')) {
+                    node.textContent = code;
+                    node.style.fontWeight = '800';
+                    node.style.letterSpacing = '1px';
+                    node.style.color = '#0f766e';
+                    updatedAny = true;
+                } else if (txt.includes('select type to create valid code')) {
+                    node.textContent = `كود لمرة واحدة (${label} - ${days} يوم) — يُحرق فور أول تفعيل`;
+                    node.style.color = '#0f766e';
+                    node.style.fontWeight = '700';
+                }
+            }
+        }
+    }
+
+    return updatedAny;
+}
+
+window.generateFounderActivationCode = async function (planTypeOrDays) {
+    if (!isCurrentUserFounder()) {
+        alert('⚠️ هذه الخاصية متاحة للمؤسس فقط.');
+        return null;
+    }
+    if (!navigator.onLine || typeof db === 'undefined' || !db) {
+        alert('⚠️ الاتصال بالإنترنت مطلوب لتوليد وحفظ كود التفعيل.');
+        return null;
+    }
+
+    let days = 14;
+    let prefix = '14D';
+    let label = '14d Trial';
+
+    if (planTypeOrDays === 7 || planTypeOrDays === '7d' || planTypeOrDays === 'extension' || planTypeOrDays === 'weekly') {
+        days = 7;
+        prefix = '7D';
+        label = '7d Extension';
+    } else if (planTypeOrDays === 365 || planTypeOrDays === '1y' || planTypeOrDays === 'annual' || planTypeOrDays === 'yearly') {
+        days = 365;
+        prefix = '1Y';
+        label = '1y Annual';
+    }
+
+    const code = `CM-${prefix}-${_generateRandomCodeSegment(4)}-${_generateRandomCodeSegment(4)}`;
+
+    try {
+        await db.collection('activation_codes').doc(code).set({
+            code: code,
+            days: days,
+            planLabel: label,
+            used: false,
+            oneTimeOnly: true,
+            usedByUid: null,
+            usedByEmail: null,
+            usedAt: null,
+            createdBy: currentUserId || 'founder',
+            createdAt: new Date().toISOString()
+        });
+
+        _displayGeneratedCodeInUI(code, label, days);
+
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(code);
+            }
+        } catch (e) {}
+
+        alert(`✅ تم توليد كود لمرة واحدة (${label} / ${days} يوم) وحفظه:\n${code}`);
+        return code;
+    } catch (err) {
+        alert('❌ تعذر حفظ الكود في قاعدة البيانات: ' + err.message);
+        return null;
+    }
+};
+
+window.redeemOneTimeActivationCode = async function (rawCodeInput) {
+    const codeInputEl = document.getElementById('activationInput');
+    const code = String(rawCodeInput || (codeInputEl ? codeInputEl.value : '') || '')
+        .trim()
+        .toUpperCase();
+
+    if (!code) {
+        alert('يرجى إدخال كود التفعيل أولاً.');
+        return false;
+    }
+
+    const uid = (typeof auth !== 'undefined' && auth && auth.currentUser && auth.currentUser.uid) || currentUserId;
+    const email = (typeof auth !== 'undefined' && auth && auth.currentUser && auth.currentUser.email) || '';
+
+    if (!uid) {
+        alert('يرجى تسجيل الدخول أولاً لتفعيل الحساب.');
+        return false;
+    }
+    if (!navigator.onLine || typeof db === 'undefined' || !db) {
+        alert('الاتصال بالإنترنت مطلوب للتحقق من الكود.');
+        return false;
+    }
+
+    const codeRef = db.collection('activation_codes').doc(code);
+
+    try {
+        let grantedDays = 0;
+        let newExpiryIso = '';
+
+        await db.runTransaction(async (tx) => {
+            const codeSnap = await tx.get(codeRef);
+            if (!codeSnap.exists) {
+                throw new Error('كود التفعيل غير صحيح أو غير موجود.');
+            }
+
+            const codeData = codeSnap.data() || {};
+            if (codeData.used === true) {
+                throw new Error('هذا الكود تم استخدامه مسبقاً ولا يعمل في حساب آخر.');
+            }
+
+            grantedDays = Number(codeData.days) || 0;
+            if (grantedDays <= 0) {
+                throw new Error('مدة هذا الكود غير صالحة.');
+            }
+
+            const userRef = db.collection('network_hierarchy').doc(String(uid));
+            const userSnap = await tx.get(userRef);
+            const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+
+            let baseDate = new Date();
+            if (userData.expiryDate) {
+                const existingTime = new Date(userData.expiryDate).getTime();
+                if (!Number.isNaN(existingTime) && existingTime > Date.now()) {
+                    baseDate = new Date(userData.expiryDate);
+                }
+            }
+            baseDate.setDate(baseDate.getDate() + grantedDays);
+            newExpiryIso = baseDate.toISOString();
+
+            tx.update(codeRef, {
+                used: true,
+                usedByUid: String(uid),
+                usedByEmail: String(email).toLowerCase(),
+                usedAt: new Date().toISOString()
+            });
+
+            tx.set(userRef, {
+                uid: String(uid),
+                email: String(email).toLowerCase(),
+                isActivated: true,
+                isSubscriptionExpired: false,
+                expiryDate: newExpiryIso,
+                lastActivatedCode: code,
+                activatedAt: new Date().toISOString()
+            }, { merge: true });
+        });
+
+        localStorage.setItem('sub_activated_' + uid, 'true');
+        localStorage.setItem('sub_expiry_' + uid, newExpiryIso);
+
+        alert(`✅ تم تفعيل الحساب بنجاح وإضافة (${grantedDays} يوم)، وتم حرق الكود لكي لا يُستخدم مرة أخرى.`);
+        if (typeof setupClientInterfaceAfterAuth === 'function') {
+            setupClientInterfaceAfterAuth(newExpiryIso, false);
+        }
+        return true;
+    } catch (err) {
+        alert('❌ ' + (err && err.message ? err.message : 'تعذر تفعيل الكود.'));
+        return false;
+    }
+};
+
+window.verifyActivationCode = async function (rawCodeInput) {
+    return await window.redeemOneTimeActivationCode(rawCodeInput);
+};
+
+function _bindFounderCodeGeneratorButtons() {
+    const panel = document.getElementById('founderControlPanel');
+    if (!panel) return;
+
+    const buttons = panel.querySelectorAll('button');
+    buttons.forEach(btn => {
+        if (btn.dataset.codeGenBound === 'true') return;
+        const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+        if (txt.includes('14d') || txt.includes('trial') || txt.includes('أسبوعين') || txt.includes('14')) {
+            btn.dataset.codeGenBound = 'true';
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.generateFounderActivationCode(14);
+            });
+        } else if (txt.includes('7d') || txt.includes('extension') || txt.includes('أسبوع') || txt.includes('7')) {
+            btn.dataset.codeGenBound = 'true';
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.generateFounderActivationCode(7);
+            });
+        } else if (txt.includes('1y') || txt.includes('annual') || txt.includes('سنوي') || txt.includes('365')) {
+            btn.dataset.codeGenBound = 'true';
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.generateFounderActivationCode(365);
+            });
+        }
+    });
+}
+
+// ==========================================
+// Viewer Mode (Unactivated New Accounts until Activated)
+// ==========================================
+function setupViewerModePendingActivation(messageText = 'أنت الآن في وضع المشاهدة — الحساب بانتظار التفعيل من قاعدة بيانات المشتركين أو عبر كود تفعيل لمرة واحدة.') {
     isSubscriptionExpired = true;
 
     const authScreen = document.getElementById('authScreen');
@@ -68,7 +313,7 @@ function setupViewerModePendingActivation(messageText = 'أنت الآن في و
         cardNewPat.classList.add('disabled-card');
         cardNewPat.onclick = function (e) {
             if (e) e.preventDefault();
-            alert('⚠️ التطبيق حالياً في وضع المشاهدة ولا يسمح بإدخال ملف مريض. يرجى تفعيل الحساب من قاعدة بيانات المشتركين.');
+            alert('⚠️ التطبيق حالياً في وضع المشاهدة ولا يسمح بإدخال ملف مريض. يرجى تفعيل الحساب من قاعدة بيانات المشتركين أو بكود تفعيل لمرة واحدة.');
             openSupportModal();
         };
     }
@@ -81,7 +326,7 @@ function setupViewerModePendingActivation(messageText = 'أنت الآن في و
         banner.className = 'sub-status-banner expired';
     }
     if (titleEl) {
-        titleEl.innerHTML = '<i class="fa-solid fa-eye"></i> وضع المشاهدة - بانتظار التفعيل من قاعدة بيانات المشتركين';
+        titleEl.innerHTML = '<i class="fa-solid fa-eye"></i> وضع المشاهدة - بانتظار التفعيل';
     }
     if (textEl) {
         textEl.innerText = messageText;
@@ -861,6 +1106,9 @@ function navigateTo(screenId, title = null, sub = 'Cloud Secure Dashboard', save
         if (backBtn) backBtn.style.display = 'none';
         if (mainMenuBtn) mainMenuBtn.style.display = 'none';
         screenHistory = ['mainScreen'];
+        if (isCurrentUserFounder()) {
+            _bindFounderCodeGeneratorButtons();
+        }
     } else {
         if (topNavButtons) {
             topNavButtons.style.display = 'flex';
@@ -908,6 +1156,9 @@ function goBackScreen() {
             sessionStorage.setItem('header_sub', translations[currentLang].headerSub);
             sessionStorage.removeItem('current_patient_id');
             currentPatientId = null;
+            if (isCurrentUserFounder()) {
+                _bindFounderCodeGeneratorButtons();
+            }
         } else {
             if (topNavButtons) topNavButtons.style.display = 'flex';
             if (backBtn) backBtn.style.display = 'flex';
@@ -1019,6 +1270,7 @@ window.addEventListener("DOMContentLoaded", () => {
     applyDarkModeState();
     applyCompactMedicalHistoryLayout();
     renderFounderDeletedNoticeOnAuthScreen();
+    _bindFounderCodeGeneratorButtons();
 
     const cachedAnyAvatar = localStorage.getItem('clinic_doctor_avatar');
     if (cachedAnyAvatar) {
@@ -1243,24 +1495,54 @@ async function loadDoctorBranding(ownerUid) {
     }
 }
 
+async function resolveSubscriberHierarchyDocRef(targetUid, targetEmail = '') {
+    if (!db || !targetUid) return null;
+
+    const cleanUid = String(targetUid).trim();
+    const directRef = db.collection('network_hierarchy').doc(cleanUid);
+    const directSnap = await directRef.get().catch(() => null);
+    if (directSnap && directSnap.exists) {
+        return directRef;
+    }
+
+    const byUidSnap = await db.collection('network_hierarchy').where('uid', '==', cleanUid).limit(1).get().catch(() => null);
+    if (byUidSnap && !byUidSnap.empty) {
+        return byUidSnap.docs[0].ref;
+    }
+
+    if (targetEmail) {
+        const cleanEmail = String(targetEmail).trim().toLowerCase();
+        const byEmailSnap = await db.collection('network_hierarchy').where('email', '==', cleanEmail).limit(1).get().catch(() => null);
+        if (byEmailSnap && !byEmailSnap.empty) {
+            return byEmailSnap.docs[0].ref;
+        }
+    }
+
+    return directRef;
+}
+
 async function checkUserSubscriptionStatus(uid, isSecretary = false) {
     let expiryDateStr = localStorage.getItem('sub_expiry_' + uid);
     let isActivatedFlag = localStorage.getItem('sub_activated_' + uid) === 'true';
 
-    if (navigator.onLine) {
+    if (navigator.onLine && typeof db !== 'undefined' && db) {
         try {
-            const docRef = await db.collection('network_hierarchy').doc(uid).get();
-            if (docRef.exists) {
-                const data = docRef.data() || {};
-                isActivatedFlag = data.isActivated === true;
-                expiryDateStr = data.expiryDate || null;
+            const docRef = await resolveSubscriberHierarchyDocRef(uid);
+            if (docRef) {
+                const docSnap = await docRef.get({ source: 'server' }).catch(() => docRef.get());
+                if (docSnap.exists) {
+                    const data = docSnap.data() || {};
+                    const hasValidExpiry = Boolean(data.expiryDate) && new Date(data.expiryDate).getTime() > Date.now();
+                    isActivatedFlag = data.isActivated === true || hasValidExpiry;
+                    expiryDateStr = data.expiryDate || null;
 
-                if (isActivatedFlag && expiryDateStr) {
-                    localStorage.setItem('sub_activated_' + uid, 'true');
-                    localStorage.setItem('sub_expiry_' + uid, expiryDateStr);
-                } else {
-                    localStorage.removeItem('sub_activated_' + uid);
-                    localStorage.removeItem('sub_expiry_' + uid);
+                    if (isActivatedFlag && expiryDateStr) {
+                        localStorage.setItem('sub_activated_' + uid, 'true');
+                        localStorage.setItem('sub_expiry_' + uid, expiryDateStr);
+                    } else {
+                        localStorage.removeItem('sub_activated_' + uid);
+                        localStorage.removeItem('sub_expiry_' + uid);
+                    }
                 }
             }
         } catch (e) {
@@ -1274,6 +1556,8 @@ async function checkUserSubscriptionStatus(uid, isSecretary = false) {
     }
 
     if (isActivatedFlag && expiryDateStr && new Date().getTime() < new Date(expiryDateStr).getTime()) {
+        const activScreen = document.getElementById('activationScreen');
+        if (activScreen) activScreen.style.display = 'none';
         isSubscriptionExpired = false;
         setupClientInterfaceAfterAuth(expiryDateStr, false);
     } else if (isActivatedFlag && expiryDateStr) {
@@ -1325,6 +1609,8 @@ function setupFounderInterfaceAfterAuth() {
     document.getElementById('cardPermissions').style.display = 'flex';
     document.getElementById('subStatusBanner').style.display = 'none';
     isUserSecretary = false;
+
+    _bindFounderCodeGeneratorButtons();
 
     const cardNewPat = document.getElementById('cardNewPatient');
     cardNewPat.classList.remove('disabled-card');
@@ -1470,7 +1756,7 @@ function restorePreviousScreenState() {
 function savePatientToCloudAndLocal(patientObj) {
     if (!currentUserId || isSubscriptionExpired) {
         if (isSubscriptionExpired) {
-            alert('⚠️ التطبيق في وضع المشاهدة ولا يسمح بإدخال أو حفظ ملف مريض قبل تفعيل الحساب من قاعدة بيانات المشتركين.');
+            alert('⚠️ التطبيق في وضع المشاهدة ولا يسمح بإدخال أو حفظ ملف مريض قبل تفعيل الحساب.');
         }
         return;
     }
@@ -1598,6 +1884,7 @@ async function handleAuthSubmit() {
 
                     if (isNewFounder) {
                         await db.collection('network_hierarchy').doc(currentUserId).set({
+                            uid: currentUserId,
                             email: finalEmail.toLowerCase(),
                             phone: phone || identifier,
                             password: pass,
@@ -1612,6 +1899,7 @@ async function handleAuthSubmit() {
                         localStorage.removeItem('sub_expiry_' + res.user.uid);
 
                         await db.collection('network_hierarchy').doc(currentUserId).set({
+                            uid: currentUserId,
                             email: finalEmail.toLowerCase(),
                             phone: phone || identifier,
                             password: pass,
@@ -1970,7 +2258,7 @@ function exportJsonBackup() {
 
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.87",
+        version: "17.88",
         ownerUid: ownerUid,
         patients: patients,
         trashBin: trashBin,
@@ -2250,40 +2538,52 @@ function openNetworkHierarchy() {
     });
 }
 
-async function founderExtendSubscription(targetUid, daysToAdd, silentRefresh = false) {
+async function founderExtendSubscription(targetUid, daysToAdd, silentRefresh = false, targetEmail = '') {
     if (!navigator.onLine) {
         alert('الاتصال بالإنترنت مطلوب لتجديد الاشتراك.');
         return false;
     }
 
     try {
-        const userDocRef = db.collection('network_hierarchy').doc(targetUid);
-        const docSnap = await userDocRef.get();
+        const userDocRef = await resolveSubscriberHierarchyDocRef(targetUid, targetEmail);
+        if (!userDocRef) {
+            alert('معرف المشترك غير صالح.');
+            return false;
+        }
 
+        const docSnap = await userDocRef.get();
         if (!docSnap.exists) {
             alert('لم يتم العثور على بيانات هذا المستخدم.');
             return false;
         }
 
-        const userData = docSnap.data();
+        const userData = docSnap.data() || {};
         let baseDate = new Date();
 
         if (userData.expiryDate) {
-            let existingExpiryTime = new Date(userData.expiryDate).getTime();
-            let nowTime = new Date().getTime();
-            if (existingExpiryTime > nowTime) {
+            const existingExpiryTime = new Date(userData.expiryDate).getTime();
+            const nowTime = Date.now();
+            if (!Number.isNaN(existingExpiryTime) && existingExpiryTime > nowTime) {
                 baseDate = new Date(userData.expiryDate);
             }
         }
 
         baseDate.setDate(baseDate.getDate() + Number(daysToAdd));
         const newExpiryIso = baseDate.toISOString();
+        const resolvedUid = userData.uid || docSnap.id || String(targetUid);
 
         await userDocRef.set({
+            uid: resolvedUid,
             expiryDate: newExpiryIso,
             isActivated: true,
+            isSubscriptionExpired: false,
             extendedByFounderAt: new Date().toISOString()
         }, { merge: true });
+
+        try {
+            localStorage.setItem('sub_activated_' + resolvedUid, 'true');
+            localStorage.setItem('sub_expiry_' + resolvedUid, newExpiryIso);
+        } catch (e) {}
 
         if (!silentRefresh) {
             alert(`✅ تم تفعيل/تجديد الاشتراك بنجاح وإضافة (${daysToAdd} يوم) للمشترك!`);
@@ -2299,7 +2599,7 @@ async function founderExtendSubscription(targetUid, daysToAdd, silentRefresh = f
 
 window.renewUserSubscription = async function(uid, days, email = '') {
     if (!uid) return;
-    const ok = await founderExtendSubscription(uid, Number(days), true);
+    const ok = await founderExtendSubscription(uid, Number(days), true, email);
     if (ok) {
         alert(`✅ تم تفعيل/تجديد الاشتراك وإضافة (${days} يوم) للحساب ${email || uid}.`);
         if (typeof window.closeSubscriberDetailsModal === 'function') {
@@ -2574,6 +2874,7 @@ function updateFounderStorageVisibility() {
     const isFounder = isCurrentUserFounder();
     box.style.display = isFounder ? "block" : "none";
     if (isFounder) {
+        _bindFounderCodeGeneratorButtons();
         calculateTotalFirebaseStorage();
     }
 }
