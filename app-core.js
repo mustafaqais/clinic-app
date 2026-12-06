@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.91)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.92)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -7,6 +7,7 @@ window.targetNodeUidToDelete = window.targetNodeUidToDelete || null;
 window.targetNodeEmailToDelete = window.targetNodeEmailToDelete || null;
 window.targetNodeUidForAvatar = window.targetNodeUidForAvatar || null;
 window.targetNodeEmailForAvatar = window.targetNodeEmailForAvatar || null;
+window._isCreatingNewAccount = window._isCreatingNewAccount || false;
 
 let _doctorHeaderAvatarUnsubscribe = null;
 let _accountDeletionWatcherUnsubscribe = null;
@@ -14,6 +15,36 @@ let _isForcedDeletionLogoutInProgress = false;
 
 const FOUNDER_DELETED_NOTICE_STORAGE_KEY = 'clinic_founder_deleted_notice_msg';
 const DEFAULT_FOUNDER_DELETED_MESSAGE = 'تم حذف الحساب بواسطة المؤسس';
+
+function forceOpenAppContainerImmediately(mode = 'viewer') {
+    const authScreen = document.getElementById('authScreen');
+    const activScreen = document.getElementById('activationScreen');
+    const appCont = document.getElementById('appContainer');
+
+    if (authScreen) {
+        authScreen.style.setProperty('display', 'none', 'important');
+        authScreen.classList.remove('active', 'show', 'open');
+    }
+    if (activScreen) {
+        activScreen.style.setProperty('display', 'none', 'important');
+    }
+    if (appCont) {
+        appCont.style.setProperty('display', 'flex', 'important');
+        appCont.style.setProperty('visibility', 'visible', 'important');
+        appCont.style.setProperty('opacity', '1', 'important');
+    }
+
+    const submitBtns = document.querySelectorAll('#authScreen button, .auth-submit-btn, #authSubmitBtn');
+    submitBtns.forEach(btn => {
+        btn.disabled = false;
+    });
+
+    if (mode === 'viewer') {
+        if (typeof setupViewerModePendingActivation === 'function') {
+            setupViewerModePendingActivation();
+        }
+    }
+}
 
 async function invokeCloudDeleteAuthUser(uid, email = '') {
     if (!uid) return { skipped: true };
@@ -338,19 +369,22 @@ function setupViewerModePendingActivation(messageText = 'أنت الآن في و
     const cardPerms = document.getElementById('cardPermissions');
 
     if (authScreen) {
-        authScreen.style.display = 'none';
-        authScreen.classList.remove('active');
+        authScreen.style.setProperty('display', 'none', 'important');
+        authScreen.classList.remove('active', 'show', 'open');
     }
-    if (activScreen) activScreen.style.display = 'none';
+    if (activScreen) {
+        activScreen.style.setProperty('display', 'none', 'important');
+    }
     if (appCont) {
-        appCont.style.display = 'flex';
-        appCont.style.visibility = 'visible';
+        appCont.style.setProperty('display', 'flex', 'important');
+        appCont.style.setProperty('visibility', 'visible', 'important');
+        appCont.style.setProperty('opacity', '1', 'important');
     }
     if (founderPanel) founderPanel.style.display = 'none';
     if (networkCard) networkCard.style.display = 'none';
     if (cardPerms) cardPerms.style.display = 'none';
 
-    const submitBtns = document.querySelectorAll('#authScreen button[type="submit"], #authSubmitBtn, .auth-submit-btn');
+    const submitBtns = document.querySelectorAll('#authScreen button, #authSubmitBtn, .auth-submit-btn');
     submitBtns.forEach(btn => {
         btn.disabled = false;
     });
@@ -383,8 +417,8 @@ function setupViewerModePendingActivation(messageText = 'أنت الآن في و
         textEl.innerText = messageText;
     }
 
-    if (typeof restorePreviousScreenState === 'function') {
-        restorePreviousScreenState();
+    if (typeof navigateTo === 'function') {
+        navigateTo('mainScreen', 'حساب طبيب', 'Cloud Secure Dashboard', false);
     }
 }
 
@@ -460,9 +494,9 @@ function triggerForcedLogoutWithFounderNotice(customMessage = DEFAULT_FOUNDER_DE
         const appCont = document.getElementById('appContainer');
         const activScreen = document.getElementById('activationScreen');
         const authScreen = document.getElementById('authScreen');
-        if (appCont) appCont.style.display = 'none';
-        if (activScreen) activScreen.style.display = 'none';
-        if (authScreen) authScreen.style.display = 'flex';
+        if (appCont) appCont.style.setProperty('display', 'none', 'important');
+        if (activScreen) activScreen.style.setProperty('display', 'none', 'important');
+        if (authScreen) authScreen.style.setProperty('display', 'flex', 'important');
 
         renderFounderDeletedNoticeOnAuthScreen();
         _isForcedDeletionLogoutInProgress = false;
@@ -1157,8 +1191,10 @@ function navigateTo(screenId, title = null, sub = 'Cloud Secure Dashboard', save
     const customBrandName = savedOwnerBrand || (!isCurrentUserFounder() ? localStorage.getItem('clinic_custom_brand_name') : '') || "نظام عيادة ماستر";
     const headerTitleText = (screenId === 'mainScreen') ? customBrandName : (title || customBrandName);
 
-    document.getElementById('headerTitle').innerText = headerTitleText;
-    document.getElementById('headerSub').innerText = sub;
+    const headerTitleEl = document.getElementById('headerTitle');
+    const headerSubEl = document.getElementById('headerSub');
+    if (headerTitleEl) headerTitleEl.innerText = headerTitleText;
+    if (headerSubEl) headerSubEl.innerText = sub;
 
     const cachedAvatar = (ownerUid && ownerUid !== 'guest')
         ? (localStorage.getItem('clinic_doctor_avatar_' + ownerUid) || '')
@@ -1531,6 +1567,10 @@ window.addEventListener("DOMContentLoaded", () => {
             }
             updateFounderStorageVisibility();
         } else {
+            if (window._isCreatingNewAccount) {
+                forceOpenAppContainerImmediately('viewer');
+                return;
+            }
             if (patientsListenerUnsubscribe) patientsListenerUnsubscribe();
             if (typeof _doctorHeaderAvatarUnsubscribe === 'function') {
                 _doctorHeaderAvatarUnsubscribe();
@@ -1547,9 +1587,9 @@ window.addEventListener("DOMContentLoaded", () => {
             isUserSecretary = false;
             isSubscriptionExpired = false;
             sessionStorage.removeItem('target_doctor_uid');
-            if (activScreen) activScreen.style.display = 'none';
-            if (appCont) appCont.style.display = 'none';
-            if (authScreen) authScreen.style.display = 'flex';
+            if (activScreen) activScreen.style.setProperty('display', 'none', 'important');
+            if (appCont) appCont.style.setProperty('display', 'none', 'important');
+            if (authScreen) authScreen.style.setProperty('display', 'flex', 'important');
             renderFounderDeletedNoticeOnAuthScreen();
             updateFounderStorageVisibility();
         }
@@ -1954,7 +1994,11 @@ function togglePasswordVisibility() {
     }
 }
 
-async function handleAuthSubmit() {
+async function handleAuthSubmit(event) {
+    if (event && typeof event.preventDefault === 'function') {
+        event.preventDefault();
+    }
+
     const identifier = document.getElementById('authEmail').value.trim();
     const pass = document.getElementById('authPassword').value;
     const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
@@ -1970,6 +2014,7 @@ async function handleAuthSubmit() {
     }
 
     if (isRegisterMode) {
+        window._isCreatingNewAccount = true;
         const phone = document.getElementById('regPhoneInput') ? document.getElementById('regPhoneInput').value.trim() : identifier;
 
         try {
@@ -1983,6 +2028,8 @@ async function handleAuthSubmit() {
             renderDoctorHeaderAvatarImage('');
 
             const isNewFounder = finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com";
+
+            forceOpenAppContainerImmediately(isNewFounder ? 'founder' : 'viewer');
 
             try {
                 await db.collection('deleted_accounts').doc(currentUserId).delete().catch(() => {});
@@ -2039,6 +2086,8 @@ async function handleAuthSubmit() {
             }
         } catch (err) {
             alert('خطأ في التسجيل: ' + err.message);
+        } finally {
+            window._isCreatingNewAccount = false;
         }
     } else {
         let loginEmail = finalEmail;
@@ -2356,8 +2405,8 @@ function logoutUser() {
         isSubscriptionExpired = false;
         patients = [];
         trashBin = [];
-        document.getElementById('appContainer').style.display = 'none';
-        document.getElementById('authScreen').style.display = 'flex';
+        document.getElementById('appContainer').style.setProperty('display', 'none', 'important');
+        document.getElementById('authScreen').style.setProperty('display', 'flex', 'important');
     });
 }
 
@@ -2373,7 +2422,7 @@ function exportJsonBackup() {
 
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.91",
+        version: "17.92",
         ownerUid: ownerUid,
         patients: patients,
         trashBin: trashBin,
