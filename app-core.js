@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.89)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.90)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -528,7 +528,7 @@ function startAccountDeletionWatcher(uid, emailLower = '') {
 }
 
 // ==========================================
-// Account-Isolated RX Helpers (Image, Layout & Paper Size per ownerUid)
+// Account-Isolated RX & Cache Helpers per ownerUid
 // ==========================================
 function getActiveRxOwnerUid() {
     if (typeof sessionStorage !== 'undefined') {
@@ -565,7 +565,7 @@ function getRxPaperSizeStorageKey(uid = getActiveRxOwnerUid()) {
     return `clinic_rx_paper_size_${uid}`;
 }
 
-function clearSharedRxCacheOnAccountSwitch() {
+function clearSharedRxCacheOnAccountSwitch(keepUid = '') {
     try {
         localStorage.removeItem('doctor_rx_template');
         localStorage.removeItem('clinic_rx_image');
@@ -574,8 +574,22 @@ function clearSharedRxCacheOnAccountSwitch() {
         localStorage.removeItem('doctor_rx_layout_tablet');
         localStorage.removeItem('doctor_rx_layout_desktop');
         localStorage.removeItem('clinic_rx_paper_size');
+
+        localStorage.removeItem('clinic_doctor_avatar');
+        localStorage.removeItem('clinic_doctor_avatar_default');
+        localStorage.removeItem('clinic_doctor_avatar_guest');
+        localStorage.removeItem('clinic_custom_brand_name');
+
+        if (keepUid) {
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith('clinic_doctor_avatar_') && k !== 'clinic_doctor_avatar_' + keepUid) {
+                    localStorage.removeItem(k);
+                }
+            }
+        }
     } catch (e) {
-        console.warn('RX cache cleanup warning:', e);
+        console.warn('Account cache cleanup warning:', e);
     }
 }
 
@@ -842,29 +856,38 @@ function compressAvatarForSubscriber(file, maxSize = 240, quality = 0.78) {
 }
 
 function subscribeToDoctorAvatarRealtime(ownerUid) {
-    const cacheKey = 'clinic_doctor_avatar_' + (ownerUid || 'default');
-    const cachedAvatar = localStorage.getItem(cacheKey) || localStorage.getItem('clinic_doctor_avatar') || '';
-    if (cachedAvatar) {
-        renderDoctorHeaderAvatarImage(cachedAvatar);
+    try {
+        localStorage.removeItem('clinic_doctor_avatar');
+        localStorage.removeItem('clinic_doctor_avatar_default');
+        localStorage.removeItem('clinic_doctor_avatar_guest');
+    } catch (e) {}
+
+    if (!ownerUid || ownerUid === 'guest') {
+        renderDoctorHeaderAvatarImage('');
+        return;
     }
+
+    const cacheKey = 'clinic_doctor_avatar_' + ownerUid;
+    const cachedAvatar = localStorage.getItem(cacheKey) || '';
+    renderDoctorHeaderAvatarImage(cachedAvatar);
 
     if (typeof _doctorHeaderAvatarUnsubscribe === 'function') {
         _doctorHeaderAvatarUnsubscribe();
         _doctorHeaderAvatarUnsubscribe = null;
     }
 
-    if (!ownerUid || typeof db === 'undefined' || !db) return;
+    if (typeof db === 'undefined' || !db) return;
 
-    const applyAvatarValue = (docData) => {
-        if (!docData) return;
-        const avatarVal = docData.doctorAvatarBase64 || docData.avatarUrl || '';
-        if (avatarVal) {
-            localStorage.setItem(cacheKey, avatarVal);
-            localStorage.setItem('clinic_doctor_avatar', avatarVal);
-            renderDoctorHeaderAvatarImage(avatarVal);
+    let hierarchyAvatar = '';
+    let usersDataAvatar = '';
+
+    const syncResolvedAvatar = () => {
+        const finalAvatar = hierarchyAvatar || usersDataAvatar || '';
+        if (finalAvatar) {
+            localStorage.setItem(cacheKey, finalAvatar);
+            renderDoctorHeaderAvatarImage(finalAvatar);
         } else {
             localStorage.removeItem(cacheKey);
-            localStorage.removeItem('clinic_doctor_avatar');
             renderDoctorHeaderAvatarImage('');
         }
     };
@@ -873,19 +896,21 @@ function subscribeToDoctorAvatarRealtime(ownerUid) {
         const unsubHierarchy = db.collection('network_hierarchy').doc(String(ownerUid)).onSnapshot((snap) => {
             if (snap.exists) {
                 const d = snap.data() || {};
-                if (d.doctorAvatarBase64 || d.avatarUrl) {
-                    applyAvatarValue(d);
-                }
+                hierarchyAvatar = d.doctorAvatarBase64 || d.avatarUrl || '';
+            } else {
+                hierarchyAvatar = '';
             }
+            syncResolvedAvatar();
         }, () => {});
 
         const unsubUsersData = db.collection('users_data').doc(String(ownerUid)).onSnapshot((snap) => {
             if (snap.exists) {
                 const d = snap.data() || {};
-                if (d.doctorAvatarBase64 || d.avatarUrl) {
-                    applyAvatarValue(d);
-                }
+                usersDataAvatar = d.doctorAvatarBase64 || d.avatarUrl || '';
+            } else {
+                usersDataAvatar = '';
             }
+            syncResolvedAvatar();
         }, () => {});
 
         _doctorHeaderAvatarUnsubscribe = () => {
@@ -1022,7 +1047,6 @@ async function executeFounderSaveSubscriberAvatar() {
         const activeOwnerUid = sessionStorage.getItem('target_doctor_uid') || currentUserId;
         if (activeOwnerUid && String(activeOwnerUid) === String(targetUid)) {
             localStorage.setItem('clinic_doctor_avatar_' + targetUid, compressedBase64);
-            localStorage.setItem('clinic_doctor_avatar', compressedBase64);
             renderDoctorHeaderAvatarImage(compressedBase64);
         }
 
@@ -1121,10 +1145,10 @@ function navigateTo(screenId, title = null, sub = 'Cloud Secure Dashboard', save
     document.getElementById('headerTitle').innerText = headerTitleText;
     document.getElementById('headerSub').innerText = sub;
 
-    const cachedAvatar = (ownerUid && ownerUid !== 'guest' && localStorage.getItem('clinic_doctor_avatar_' + ownerUid)) || localStorage.getItem('clinic_doctor_avatar') || '';
-    if (cachedAvatar) {
-        renderDoctorHeaderAvatarImage(cachedAvatar);
-    }
+    const cachedAvatar = (ownerUid && ownerUid !== 'guest')
+        ? (localStorage.getItem('clinic_doctor_avatar_' + ownerUid) || '')
+        : '';
+    renderDoctorHeaderAvatarImage(cachedAvatar);
 
     if (saveState) {
         sessionStorage.setItem('current_screen', screenId);
@@ -1305,6 +1329,12 @@ function toggleDarkMode() {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
+    try {
+        localStorage.removeItem('clinic_doctor_avatar');
+        localStorage.removeItem('clinic_doctor_avatar_default');
+        localStorage.removeItem('clinic_doctor_avatar_guest');
+    } catch (e) {}
+
     const pDateEl = document.getElementById('pDate');
     if (pDateEl) pDateEl.value = getTodayFormatted();
     applyLanguage();
@@ -1312,11 +1342,7 @@ window.addEventListener("DOMContentLoaded", () => {
     applyCompactMedicalHistoryLayout();
     renderFounderDeletedNoticeOnAuthScreen();
     _bindFounderCodeGeneratorButtons();
-
-    const cachedAnyAvatar = localStorage.getItem('clinic_doctor_avatar');
-    if (cachedAnyAvatar) {
-        renderDoctorHeaderAvatarImage(cachedAnyAvatar);
-    }
+    renderDoctorHeaderAvatarImage('');
 
     if (!navigator.onLine) {
         const bar = document.getElementById('networkStatusBar');
@@ -1357,8 +1383,6 @@ window.addEventListener("DOMContentLoaded", () => {
                 }
             }
 
-            clearSharedRxCacheOnAccountSwitch();
-            currentDoctorRxImage = '';
             currentUserId = user.uid;
             let dataOwnerUid = user.uid;
             isUserSecretary = false;
@@ -1396,6 +1420,10 @@ window.addEventListener("DOMContentLoaded", () => {
                 sessionStorage.setItem('target_doctor_uid', user.uid);
             }
 
+            clearSharedRxCacheOnAccountSwitch(dataOwnerUid);
+            currentDoctorRxImage = '';
+            renderDoctorHeaderAvatarImage('');
+
             if (!isFounderUser) {
                 startAccountDeletionWatcher(user.uid, userEmailLower);
             }
@@ -1413,11 +1441,13 @@ window.addEventListener("DOMContentLoaded", () => {
             db.collection('users_data').doc(dataOwnerUid).get().then(doc => {
                 if (doc.exists) {
                     const data = doc.data();
-                    if (data.doctorAvatarBase64 || data.avatarUrl) {
-                        const av = data.doctorAvatarBase64 || data.avatarUrl;
+                    const av = data.doctorAvatarBase64 || data.avatarUrl || '';
+                    if (av) {
                         localStorage.setItem('clinic_doctor_avatar_' + dataOwnerUid, av);
-                        localStorage.setItem('clinic_doctor_avatar', av);
                         renderDoctorHeaderAvatarImage(av);
+                    } else {
+                        localStorage.removeItem('clinic_doctor_avatar_' + dataOwnerUid);
+                        renderDoctorHeaderAvatarImage('');
                     }
                     if (data.rxImage) {
                         currentDoctorRxImage = data.rxImage;
@@ -1532,8 +1562,10 @@ async function loadDoctorBranding(ownerUid) {
             const avatarVal = data.doctorAvatarBase64 || data.avatarUrl || '';
             if (avatarVal) {
                 localStorage.setItem('clinic_doctor_avatar_' + ownerUid, avatarVal);
-                localStorage.setItem('clinic_doctor_avatar', avatarVal);
                 renderDoctorHeaderAvatarImage(avatarVal);
+            } else {
+                localStorage.removeItem('clinic_doctor_avatar_' + ownerUid);
+                renderDoctorHeaderAvatarImage('');
             }
         }
     } catch (e) {
@@ -1926,11 +1958,13 @@ async function handleAuthSubmit() {
         const phone = document.getElementById('regPhoneInput') ? document.getElementById('regPhoneInput').value.trim() : identifier;
         auth.createUserWithEmailAndPassword(finalEmail, pass)
             .then(async res => {
-                clearSharedRxCacheOnAccountSwitch();
-                currentDoctorRxImage = '';
                 pendingUserPass = pass;
                 currentUserId = res.user.uid;
                 sessionStorage.setItem('target_doctor_uid', currentUserId);
+                clearSharedRxCacheOnAccountSwitch(currentUserId);
+                localStorage.removeItem('clinic_doctor_avatar_' + currentUserId);
+                currentDoctorRxImage = '';
+                renderDoctorHeaderAvatarImage('');
 
                 const isNewFounder = finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com";
 
@@ -1963,7 +1997,14 @@ async function handleAuthSubmit() {
                             deletedByFounder: false,
                             expiryDate: null,
                             doctorName: "حساب طبيب",
+                            doctorAvatarBase64: "",
+                            avatarUrl: "",
                             createdAt: new Date().toISOString()
+                        }, { merge: true });
+
+                        await db.collection('users_data').doc(currentUserId).set({
+                            doctorAvatarBase64: "",
+                            avatarUrl: ""
                         }, { merge: true });
                     }
                 } catch (err) {
@@ -2028,8 +2069,6 @@ async function handleAuthSubmit() {
                     } catch (e) {}
                 }
 
-                clearSharedRxCacheOnAccountSwitch();
-                currentDoctorRxImage = '';
                 currentUserId = res.user.uid;
                 let dataOwnerUid = res.user.uid;
                 let isSec = false;
@@ -2055,6 +2094,10 @@ async function handleAuthSubmit() {
                     console.log("Auth Hierarchy check warning:", e);
                     sessionStorage.setItem('target_doctor_uid', res.user.uid);
                 }
+
+                clearSharedRxCacheOnAccountSwitch(dataOwnerUid);
+                currentDoctorRxImage = '';
+                renderDoctorHeaderAvatarImage('');
 
                 if (!isFounderLogin) {
                     startAccountDeletionWatcher(res.user.uid, loginEmailLower);
@@ -2313,7 +2356,7 @@ function exportJsonBackup() {
 
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.89",
+        version: "17.90",
         ownerUid: ownerUid,
         patients: patients,
         trashBin: trashBin,
@@ -2834,6 +2877,11 @@ async function executeFounderDeleteAccount(directUid = null, directEmail = null)
         await db.collection('network_hierarchy').doc(targetUid).delete().catch(() => {});
         await deleteFirestoreSubcollection(db.collection('users_data').doc(targetUid).collection('patients')).catch(() => {});
         await db.collection('users_data').doc(targetUid).delete().catch(() => {});
+
+        try {
+            localStorage.removeItem('clinic_doctor_avatar_' + targetUid);
+            localStorage.removeItem('clinic_doctor_avatar');
+        } catch (e) {}
 
         const authRes = await invokeCloudDeleteAuthUser(targetUid, targetEmail);
 
