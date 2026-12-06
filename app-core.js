@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.92)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.93)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -15,6 +15,75 @@ let _isForcedDeletionLogoutInProgress = false;
 
 const FOUNDER_DELETED_NOTICE_STORAGE_KEY = 'clinic_founder_deleted_notice_msg';
 const DEFAULT_FOUNDER_DELETED_MESSAGE = 'تم حذف الحساب بواسطة المؤسس';
+
+function isFounderAccountRecord(accountData = {}, uid = '') {
+    const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? String(FOUNDER_EMAIL).trim().toLowerCase() : "admin@clinic.com";
+    const knownFounderEmails = [founderMail, "qqasim714@gmail.com", "musqaqa009@gmail.com"];
+    const emailVal = String(accountData.email || accountData.userEmail || '').trim().toLowerCase();
+    const roleVal = String(accountData.role || '').trim().toLowerCase();
+
+    if (roleVal === 'founder') return true;
+    if (emailVal && knownFounderEmails.includes(emailVal)) return true;
+    if (uid && currentUserId && String(uid) === String(currentUserId) && isCurrentUserFounder()) {
+        return true;
+    }
+    return false;
+}
+
+function applyFounderExceptionToDetailsModal(accountData = {}, uid = '') {
+    const isTargetFounder = isFounderAccountRecord(accountData, uid);
+    if (!isTargetFounder) return;
+
+    const modal = document.getElementById('subscriberDetailsModal');
+    if (!modal) return;
+
+    const allNodes = modal.querySelectorAll('div, span, p, button, section, h4, strong, b');
+    allNodes.forEach(el => {
+        if (el.children.length === 0) {
+            const rawText = (el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!rawText) return;
+
+            if (rawText.includes('متبقي') || rawText.includes('الأيام المتبقية') || rawText.includes('تاريخ الانتهاء') || rawText.includes('منتهي')) {
+                const parentCard = el.closest('div, p, li');
+                if (parentCard && parentCard.children.length <= 2 && (parentCard.textContent || '').includes('الأيام المتبقية')) {
+                    parentCard.style.display = 'none';
+                } else if (parentCard && parentCard.children.length <= 2 && (parentCard.textContent || '').includes('تاريخ الانتهاء')) {
+                    parentCard.style.display = 'none';
+                } else {
+                    el.textContent = 'حساب المؤسس • صلاحية دائمة (غير محدود)';
+                    el.style.background = '#dcfce7';
+                    el.style.color = '#166534';
+                    el.style.fontWeight = '800';
+                }
+            }
+
+            if (rawText === 'حساب المؤسس') {
+                el.textContent = 'حساب المؤسس (صلاحية دائمة)';
+            }
+
+            if (
+                rawText.includes('+ أسبوع') ||
+                rawText.includes('+ أسبوعين') ||
+                rawText.includes('+ سنة') ||
+                rawText.includes('تجديد الاشتراك') ||
+                rawText.includes('حذف الحساب')
+            ) {
+                const btnOrSection = el.tagName === 'BUTTON' ? el : el.closest('button');
+                if (btnOrSection) {
+                    btnOrSection.style.display = 'none';
+                } else if (rawText.includes('تجديد الاشتراك')) {
+                    const secBox = el.closest('div');
+                    if (secBox && secBox.parentElement) {
+                        secBox.style.display = 'none';
+                        if (secBox.nextElementSibling && secBox.nextElementSibling.querySelector('button')) {
+                            secBox.nextElementSibling.style.display = 'none';
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
 
 function resetAllStateForBrandNewAccount(newUid = '') {
     try {
@@ -1498,7 +1567,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
             const userEmailLower = user.email ? user.email.toLowerCase() : '';
             const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
-            const isFounderUser = userEmailLower === founderMail || userEmailLower === "qqasim714@gmail.com";
+            const isFounderUser = userEmailLower === founderMail || userEmailLower === "qqasim714@gmail.com" || userEmailLower === "musqaqa009@gmail.com";
 
             if (!isFounderUser && typeof db !== 'undefined' && db) {
                 try {
@@ -1697,7 +1766,7 @@ async function loadDoctorBranding(ownerUid) {
 
         if (snap && snap.exists) {
             const data = snap.data() || {};
-            const isFounderAccount = isCurrentUserFounder() && String(ownerUid) === String(currentUserId);
+            const isFounderAccount = isFounderAccountRecord(data, ownerUid);
             const resolvedName = isFounderAccount
                 ? (data.doctorName || 'Dr. Mustafa Qais')
                 : (data.doctorName || data.name || data.displayName || 'حساب طبيب');
@@ -1755,6 +1824,11 @@ async function checkUserSubscriptionStatus(uid, isSecretary = false) {
                 const docSnap = await docRef.get({ source: 'server' }).catch(() => docRef.get());
                 if (docSnap.exists) {
                     const data = docSnap.data() || {};
+                    if (isFounderAccountRecord(data, uid)) {
+                        setupFounderInterfaceAfterAuth();
+                        return;
+                    }
+
                     const hasValidExpiry = Boolean(data.expiryDate) && new Date(data.expiryDate).getTime() > Date.now();
                     isActivatedFlag = data.isActivated === true || hasValidExpiry;
                     expiryDateStr = data.expiryDate || null;
@@ -2122,7 +2196,7 @@ async function handleAuthSubmit(event) {
             resetAllStateForBrandNewAccount(currentUserId);
             ensureEmptyDictionaryForNewAccount(currentUserId);
 
-            const isNewFounder = finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com";
+            const isNewFounder = isFounderAccountRecord({ email: finalEmail }, currentUserId);
 
             if (!isNewFounder) {
                 localStorage.removeItem('sub_activated_' + res.user.uid);
@@ -2145,7 +2219,7 @@ async function handleAuthSubmit(event) {
                         role: 'Founder',
                         isActivated: true,
                         deletedByFounder: false,
-                        doctorName: "Dr. Mustafa Qais",
+                        doctorName: "حساب المؤسس",
                         createdAt: new Date().toISOString()
                     }, { merge: true });
                 } else {
@@ -2178,10 +2252,8 @@ async function handleAuthSubmit(event) {
             }
 
             if (isNewFounder) {
-                const expiryDate = new Date();
-                expiryDate.setFullYear(expiryDate.getFullYear() + 10);
                 localStorage.setItem('sub_activated_' + res.user.uid, 'true');
-                localStorage.setItem('sub_expiry_' + res.user.uid, expiryDate.toISOString());
+                localStorage.removeItem('sub_expiry_' + res.user.uid);
                 setupFounderInterfaceAfterAuth();
             } else {
                 isUserSecretary = false;
@@ -2212,7 +2284,7 @@ async function handleAuthSubmit(event) {
         }
 
         const loginEmailLower = String(loginEmail).toLowerCase();
-        const isFounderLogin = loginEmailLower === founderMail || loginEmailLower === "qqasim714@gmail.com";
+        const isFounderLogin = isFounderAccountRecord({ email: loginEmailLower });
 
         if (!isFounderLogin && typeof db !== 'undefined' && db) {
             try {
@@ -2531,7 +2603,7 @@ function exportJsonBackup() {
 
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.92",
+        version: "17.93",
         ownerUid: ownerUid,
         patients: patients,
         trashBin: trashBin,
@@ -2769,16 +2841,27 @@ function openNetworkHierarchy() {
 
             data.uid = doc.id;
             data.id = doc.id;
-            data.name = data.doctorName || data.name || data.displayName || data.email || 'حساب طبيب';
 
-            let daysLeft = 0;
-            if (data.isActivated !== false && data.expiryDate) {
-                let diffTime = new Date(data.expiryDate).getTime() - new Date().getTime();
-                daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                if (daysLeft < 0) daysLeft = 0;
+            const isFounderRow = isFounderAccountRecord(data, doc.id);
+            data.isFounderAccount = isFounderRow;
+            data.name = data.doctorName || data.name || data.displayName || (isFounderRow ? 'حساب المؤسس' : (data.email || 'حساب طبيب'));
+
+            if (isFounderRow) {
+                data.isUnlimitedFounder = true;
+                data.calculatedDaysLeft = 999999;
+                data.remainingDays = null;
+                data.expiryDate = null;
+                data.statusBadgeText = 'صلاحية دائمة (مؤسس)';
+            } else {
+                let daysLeft = 0;
+                if (data.isActivated !== false && data.expiryDate) {
+                    let diffTime = new Date(data.expiryDate).getTime() - new Date().getTime();
+                    daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    if (daysLeft < 0) daysLeft = 0;
+                }
+                data.calculatedDaysLeft = daysLeft;
+                data.remainingDays = daysLeft;
             }
-            data.calculatedDaysLeft = daysLeft;
-            data.remainingDays = daysLeft;
 
             const secEmail = data.secretaryEmail || data.secretaryPhone || '';
             if (secEmail || data.secretaryPassword) {
@@ -2793,7 +2876,11 @@ function openNetworkHierarchy() {
             usersList.push(data);
         });
 
-        usersList.sort((a, b) => a.calculatedDaysLeft - b.calculatedDaysLeft);
+        usersList.sort((a, b) => {
+            if (a.isFounderAccount && !b.isFounderAccount) return -1;
+            if (!a.isFounderAccount && b.isFounderAccount) return 1;
+            return a.calculatedDaysLeft - b.calculatedDaysLeft;
+        });
 
         if (container) {
             container.innerHTML = '';
@@ -2835,6 +2922,11 @@ async function founderExtendSubscription(targetUid, daysToAdd, silentRefresh = f
         }
 
         const userData = docSnap.data() || {};
+        if (isFounderAccountRecord(userData, docSnap.id)) {
+            alert('ℹ️ حساب المؤسس يملك صلاحية دائمة ولا يحتاج إلى تجديد اشتراك.');
+            return false;
+        }
+
         let baseDate = new Date();
 
         if (userData.expiryDate) {
@@ -2959,6 +3051,11 @@ async function executeFounderUpdateDoctorName() {
 }
 
 function promptFounderDeleteNode(nodeUid, nodeEmail) {
+    if (isFounderAccountRecord({ email: nodeEmail }, nodeUid)) {
+        alert('⚠️ لا يمكن حذف حساب المؤسس.');
+        return;
+    }
+
     targetNodeUidToDelete = nodeUid;
     targetNodeEmailToDelete = nodeEmail;
 
@@ -3006,6 +3103,11 @@ async function executeFounderDeleteAccount(directUid = null, directEmail = null)
     }
     if (directEmail !== null && directEmail !== undefined) {
         targetNodeEmailToDelete = directEmail;
+    }
+
+    if (isFounderAccountRecord({ email: targetNodeEmailToDelete }, targetNodeUidToDelete)) {
+        alert('⚠️ لا يمكن حذف حساب المؤسس.');
+        return;
     }
 
     const passInput = document.getElementById('founderConfirmPassInput');
@@ -3147,7 +3249,7 @@ function isCurrentUserFounder() {
         email = firebase.auth().currentUser.email;
     }
     const cleanEmail = String(email).trim().toLowerCase();
-    return cleanEmail === founderMail || cleanEmail === "qqasim714@gmail.com";
+    return cleanEmail === founderMail || cleanEmail === "qqasim714@gmail.com" || cleanEmail === "musqaqa009@gmail.com";
 }
 
 function updateFounderStorageVisibility() {
@@ -3315,3 +3417,28 @@ saveSettingsToCloudAndLocal = function () {
     }
     return _origSaveSettingsToCloudAndLocalForDict.apply(this, arguments);
 };
+
+// ==========================================
+// Observer Guard: Exclude Founder Account from Subscription/Renewal/Delete in Details Modal
+// ==========================================
+(function installFounderDetailsModalGuard() {
+    const observer = new MutationObserver(() => {
+        const modal = document.getElementById('subscriberDetailsModal');
+        if (!modal) return;
+        const isVisible = modal.style.display === 'flex' || modal.style.display === 'block' || window.getComputedStyle(modal).display !== 'none';
+        if (!isVisible) return;
+
+        const txt = (modal.textContent || '').toLowerCase();
+        if (txt.includes('musqaqa009@gmail.com') || txt.includes('qqasim714@gmail.com') || txt.includes('حساب المؤسس')) {
+            applyFounderExceptionToDetailsModal({ email: txt.includes('musqaqa009@gmail.com') ? 'musqaqa009@gmail.com' : '' });
+        }
+    });
+
+    if (document.body) {
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+    } else {
+        window.addEventListener('DOMContentLoaded', () => {
+            observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+        });
+    }
+})();
