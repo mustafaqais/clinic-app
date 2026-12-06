@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 2: Patients, Visits, Vitals, Dictionary & Printing (v17.86)
+// Clinic Master System - Part 2: Patients, Visits, Vitals, Dictionary & Printing (v17.92)
 // ==========================================
 
 function calculateVisitChildGrowth(visitId) {
@@ -182,6 +182,24 @@ function handleDrugsKeyDown(event, textarea, visitId) {
     }
 }
 
+function _resolveDictKey(category) {
+    if (category === 'chiefComplaint') return 'chief_complaint';
+    if (category === 'historyPresentIllness') return 'history_present';
+    if (category === 'reviewSystems') return 'review_systems';
+    if (category === 'rep_title') return 'medical_report_title';
+    if (category === 'rep_to') return 'medical_report_to';
+    if (category === 'rep_details') return 'medical_report_details';
+    return category;
+}
+
+function _getSafeMedicalDict() {
+    if (typeof medicalDict === 'undefined' || !medicalDict || typeof medicalDict !== 'object') {
+        if (typeof medicalDict !== 'undefined') medicalDict = {};
+        return {};
+    }
+    return medicalDict;
+}
+
 function handleCleanLiveInput(textarea, category, visitId) {
     if (isUserSecretary || isSubscriptionExpired) return;
     autoResizeTextarea(textarea);
@@ -205,15 +223,9 @@ function handleCleanLiveInput(textarea, category, visitId) {
             const textSpan = document.getElementById('line-text-' + category + '-' + visitId);
             if (textSpan) textSpan.innerText = currentLine;
         }
-        let dictKey = category;
-        if (category === 'chiefComplaint') dictKey = 'chief_complaint';
-        else if (category === 'historyPresentIllness') dictKey = 'history_present';
-        else if (category === 'reviewSystems') dictKey = 'review_systems';
-        else if (category === 'rep_title') dictKey = 'medical_report_title';
-        else if (category === 'rep_to') dictKey = 'medical_report_to';
-        else if (category === 'rep_details') dictKey = 'medical_report_details';
-
-        const terms = medicalDict[dictKey] || medicalDict[category] || [];
+        const dictObj = _getSafeMedicalDict();
+        const dictKey = _resolveDictKey(category);
+        const terms = Array.isArray(dictObj[dictKey]) ? dictObj[dictKey] : (Array.isArray(dictObj[category]) ? dictObj[category] : []);
         const matches = terms.filter(t => t && t.toLowerCase().startsWith(currentLine.toLowerCase()) && t.toLowerCase() !== currentLine.toLowerCase());
 
         if (matches.length > 0 && box) {
@@ -263,15 +275,12 @@ function saveLineToDict(event, category, visitId) {
     if (!textSpan) return;
     const lineText = textSpan.innerText.trim();
 
-    let dictKey = category;
-    if (category === 'chiefComplaint') dictKey = 'chief_complaint';
-    else if (category === 'historyPresentIllness') dictKey = 'history_present';
-    else if (category === 'reviewSystems') dictKey = 'review_systems';
-    else if (category === 'rep_title') dictKey = 'medical_report_title';
-    else if (category === 'rep_to') dictKey = 'medical_report_to';
-    else if (category === 'rep_details') dictKey = 'medical_report_details';
+    if (typeof medicalDict === 'undefined' || !medicalDict || typeof medicalDict !== 'object') {
+        medicalDict = {};
+    }
 
-    if (!medicalDict[dictKey]) medicalDict[dictKey] = [];
+    const dictKey = _resolveDictKey(category);
+    if (!Array.isArray(medicalDict[dictKey])) medicalDict[dictKey] = [];
 
     if (lineText && !medicalDict[dictKey].includes(lineText)) {
         medicalDict[dictKey].push(lineText);
@@ -310,7 +319,8 @@ function handleMhLiveInput(inputEl, inputKey) {
             const textSpan = document.getElementById('line-text-' + inputKey);
             if (textSpan) textSpan.innerText = currentLine;
         }
-        const terms = medicalDict.mh_history || [];
+        const dictObj = _getSafeMedicalDict();
+        const terms = Array.isArray(dictObj.mh_history) ? dictObj.mh_history : [];
         const matches = terms.filter(t => t && t.toLowerCase().startsWith(currentLine.toLowerCase()) && t.toLowerCase() !== currentLine.toLowerCase());
 
         if (matches.length > 0 && box) {
@@ -355,6 +365,12 @@ function saveMhLineToDict(event, inputKey) {
     const textSpan = document.getElementById('line-text-' + inputKey);
     if (!textSpan) return;
     const lineText = textSpan.innerText.trim();
+
+    if (typeof medicalDict === 'undefined' || !medicalDict || typeof medicalDict !== 'object') {
+        medicalDict = {};
+    }
+    if (!Array.isArray(medicalDict.mh_history)) medicalDict.mh_history = [];
+
     if (lineText && !medicalDict.mh_history.includes(lineText)) {
         medicalDict.mh_history.push(lineText);
         saveSettingsToCloudAndLocal();
@@ -1509,6 +1525,9 @@ function openPatientsArchive() {
 }
 
 function openDictionaryManager() {
+    if (typeof ensureEmptyDictionaryForNewAccount === 'function') {
+        ensureEmptyDictionaryForNewAccount(getActiveRxOwnerUid());
+    }
     navigateTo('dictScreen', 'Dictionary Manager', 'Manage terms');
     renderDictTerms();
 }
@@ -1517,15 +1536,12 @@ function renderDictTerms() {
     const catSelect = document.getElementById('dictCategorySelect');
     const cat = catSelect ? catSelect.value : 'drugs';
 
-    let dictKey = cat;
-    if (cat === 'chiefComplaint') dictKey = 'chief_complaint';
-    else if (cat === 'historyPresentIllness') dictKey = 'history_present';
-    else if (cat === 'reviewSystems') dictKey = 'review_systems';
-    else if (cat === 'rep_title') dictKey = 'medical_report_title';
-    else if (cat === 'rep_to') dictKey = 'medical_report_to';
-    else if (cat === 'rep_details') dictKey = 'medical_report_details';
+    if (typeof medicalDict === 'undefined' || !medicalDict || typeof medicalDict !== 'object') {
+        medicalDict = {};
+    }
 
-    if (!medicalDict[dictKey]) {
+    const dictKey = _resolveDictKey(cat);
+    if (!Array.isArray(medicalDict[dictKey])) {
         medicalDict[dictKey] = [];
     }
 
@@ -1550,15 +1566,8 @@ function renderDictTerms() {
 }
 
 function editDictTerm(category, index) {
-    let dictKey = category;
-    if (category === 'chiefComplaint') dictKey = 'chief_complaint';
-    else if (category === 'historyPresentIllness') dictKey = 'history_present';
-    else if (category === 'reviewSystems') dictKey = 'review_systems';
-    else if (category === 'rep_title') dictKey = 'medical_report_title';
-    else if (category === 'rep_to') dictKey = 'medical_report_to';
-    else if (category === 'rep_details') dictKey = 'medical_report_details';
-
-    const terms = medicalDict[dictKey] || [];
+    const dictKey = _resolveDictKey(category);
+    const terms = (medicalDict && Array.isArray(medicalDict[dictKey])) ? medicalDict[dictKey] : [];
     const currentTerm = terms[index] || '';
     const newTerm = prompt('تعديل المصطلح الطبي:', currentTerm);
     if (newTerm !== null && newTerm.trim() !== '') {
@@ -1572,15 +1581,13 @@ function addNewDictTerm(cat) {
     const input = document.getElementById('newDictTermInput');
     if (!input) return;
     const val = input.value.trim();
-    let dictKey = cat;
-    if (cat === 'chiefComplaint') dictKey = 'chief_complaint';
-    else if (cat === 'historyPresentIllness') dictKey = 'history_present';
-    else if (cat === 'reviewSystems') dictKey = 'review_systems';
-    else if (cat === 'rep_title') dictKey = 'medical_report_title';
-    else if (cat === 'rep_to') dictKey = 'medical_report_to';
-    else if (cat === 'rep_details') dictKey = 'medical_report_details';
 
-    if (!medicalDict[dictKey]) {
+    if (typeof medicalDict === 'undefined' || !medicalDict || typeof medicalDict !== 'object') {
+        medicalDict = {};
+    }
+
+    const dictKey = _resolveDictKey(cat);
+    if (!Array.isArray(medicalDict[dictKey])) {
         medicalDict[dictKey] = [];
     }
 
@@ -1592,15 +1599,8 @@ function addNewDictTerm(cat) {
 }
 
 function removeDictTerm(category, index) {
-    let dictKey = category;
-    if (category === 'chiefComplaint') dictKey = 'chief_complaint';
-    else if (category === 'historyPresentIllness') dictKey = 'history_present';
-    else if (category === 'reviewSystems') dictKey = 'review_systems';
-    else if (category === 'rep_title') dictKey = 'medical_report_title';
-    else if (category === 'rep_to') dictKey = 'medical_report_to';
-    else if (category === 'rep_details') dictKey = 'medical_report_details';
-
-    if (medicalDict[dictKey]) {
+    const dictKey = _resolveDictKey(category);
+    if (medicalDict && Array.isArray(medicalDict[dictKey])) {
         medicalDict[dictKey].splice(index, 1);
         saveSettingsToCloudAndLocal();
         renderDictTerms();
@@ -1655,15 +1655,12 @@ function processAndSaveBulkDict() {
     const catSelect = document.getElementById('dictCategorySelect');
     const cat = catSelect ? catSelect.value : 'drugs';
 
-    let dictKey = cat;
-    if (cat === 'chiefComplaint') dictKey = 'chief_complaint';
-    else if (cat === 'historyPresentIllness') dictKey = 'history_present';
-    else if (cat === 'reviewSystems') dictKey = 'review_systems';
-    else if (cat === 'rep_title') dictKey = 'medical_report_title';
-    else if (cat === 'rep_to') dictKey = 'medical_report_to';
-    else if (cat === 'rep_details') dictKey = 'medical_report_details';
+    if (typeof medicalDict === 'undefined' || !medicalDict || typeof medicalDict !== 'object') {
+        medicalDict = {};
+    }
 
-    if (!medicalDict[dictKey]) {
+    const dictKey = _resolveDictKey(cat);
+    if (!Array.isArray(medicalDict[dictKey])) {
         medicalDict[dictKey] = [];
     }
 
