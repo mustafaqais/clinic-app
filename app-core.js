@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.90)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.91)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -337,14 +337,27 @@ function setupViewerModePendingActivation(messageText = 'أنت الآن في و
     const networkCard = document.getElementById('networkMenuCard');
     const cardPerms = document.getElementById('cardPermissions');
 
-    if (authScreen) authScreen.style.display = 'none';
+    if (authScreen) {
+        authScreen.style.display = 'none';
+        authScreen.classList.remove('active');
+    }
     if (activScreen) activScreen.style.display = 'none';
-    if (appCont) appCont.style.display = 'flex';
+    if (appCont) {
+        appCont.style.display = 'flex';
+        appCont.style.visibility = 'visible';
+    }
     if (founderPanel) founderPanel.style.display = 'none';
     if (networkCard) networkCard.style.display = 'none';
     if (cardPerms) cardPerms.style.display = 'none';
 
-    showAllCardsForDoctor();
+    const submitBtns = document.querySelectorAll('#authScreen button[type="submit"], #authSubmitBtn, .auth-submit-btn');
+    submitBtns.forEach(btn => {
+        btn.disabled = false;
+    });
+
+    if (typeof showAllCardsForDoctor === 'function') {
+        showAllCardsForDoctor();
+    }
 
     const cardNewPat = document.getElementById('cardNewPatient');
     if (cardNewPat) {
@@ -370,7 +383,9 @@ function setupViewerModePendingActivation(messageText = 'أنت الآن في و
         textEl.innerText = messageText;
     }
 
-    restorePreviousScreenState();
+    if (typeof restorePreviousScreenState === 'function') {
+        restorePreviousScreenState();
+    }
 }
 
 // ==========================================
@@ -1956,73 +1971,75 @@ async function handleAuthSubmit() {
 
     if (isRegisterMode) {
         const phone = document.getElementById('regPhoneInput') ? document.getElementById('regPhoneInput').value.trim() : identifier;
-        auth.createUserWithEmailAndPassword(finalEmail, pass)
-            .then(async res => {
-                pendingUserPass = pass;
-                currentUserId = res.user.uid;
-                sessionStorage.setItem('target_doctor_uid', currentUserId);
-                clearSharedRxCacheOnAccountSwitch(currentUserId);
-                localStorage.removeItem('clinic_doctor_avatar_' + currentUserId);
-                currentDoctorRxImage = '';
-                renderDoctorHeaderAvatarImage('');
 
-                const isNewFounder = finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com";
+        try {
+            const res = await auth.createUserWithEmailAndPassword(finalEmail, pass);
+            pendingUserPass = pass;
+            currentUserId = res.user.uid;
+            sessionStorage.setItem('target_doctor_uid', currentUserId);
+            clearSharedRxCacheOnAccountSwitch(currentUserId);
+            localStorage.removeItem('clinic_doctor_avatar_' + currentUserId);
+            currentDoctorRxImage = '';
+            renderDoctorHeaderAvatarImage('');
 
-                try {
-                    await db.collection('deleted_accounts').doc(currentUserId).delete().catch(() => {});
+            const isNewFounder = finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com";
 
-                    if (isNewFounder) {
-                        await db.collection('network_hierarchy').doc(currentUserId).set({
-                            uid: currentUserId,
-                            email: finalEmail.toLowerCase(),
-                            phone: phone || identifier,
-                            password: pass,
-                            role: 'Founder',
-                            isActivated: true,
-                            deletedByFounder: false,
-                            doctorName: "Dr. Mustafa Qais",
-                            createdAt: new Date().toISOString()
-                        }, { merge: true });
-                    } else {
-                        localStorage.removeItem('sub_activated_' + res.user.uid);
-                        localStorage.removeItem('sub_expiry_' + res.user.uid);
-
-                        await db.collection('network_hierarchy').doc(currentUserId).set({
-                            uid: currentUserId,
-                            email: finalEmail.toLowerCase(),
-                            phone: phone || identifier,
-                            password: pass,
-                            role: 'Client Node',
-                            isActivated: false,
-                            deletedByFounder: false,
-                            expiryDate: null,
-                            doctorName: "حساب طبيب",
-                            doctorAvatarBase64: "",
-                            avatarUrl: "",
-                            createdAt: new Date().toISOString()
-                        }, { merge: true });
-
-                        await db.collection('users_data').doc(currentUserId).set({
-                            doctorAvatarBase64: "",
-                            avatarUrl: ""
-                        }, { merge: true });
-                    }
-                } catch (err) {
-                    console.log("Error:", err);
-                }
+            try {
+                await db.collection('deleted_accounts').doc(currentUserId).delete().catch(() => {});
 
                 if (isNewFounder) {
-                    const expiryDate = new Date();
-                    expiryDate.setFullYear(expiryDate.getFullYear() + 10);
-                    localStorage.setItem('sub_activated_' + res.user.uid, 'true');
-                    localStorage.setItem('sub_expiry_' + res.user.uid, expiryDate.toISOString());
-                    setupFounderInterfaceAfterAuth();
+                    await db.collection('network_hierarchy').doc(currentUserId).set({
+                        uid: currentUserId,
+                        email: finalEmail.toLowerCase(),
+                        phone: phone || identifier,
+                        password: pass,
+                        role: 'Founder',
+                        isActivated: true,
+                        deletedByFounder: false,
+                        doctorName: "Dr. Mustafa Qais",
+                        createdAt: new Date().toISOString()
+                    }, { merge: true });
                 } else {
-                    startAccountDeletionWatcher(res.user.uid, finalEmail.toLowerCase());
-                    setupViewerModePendingActivation();
+                    localStorage.removeItem('sub_activated_' + res.user.uid);
+                    localStorage.removeItem('sub_expiry_' + res.user.uid);
+
+                    await db.collection('network_hierarchy').doc(currentUserId).set({
+                        uid: currentUserId,
+                        email: finalEmail.toLowerCase(),
+                        phone: phone || identifier,
+                        password: pass,
+                        role: 'Client Node',
+                        isActivated: false,
+                        deletedByFounder: false,
+                        expiryDate: null,
+                        doctorName: "حساب طبيب",
+                        doctorAvatarBase64: "",
+                        avatarUrl: "",
+                        createdAt: new Date().toISOString()
+                    }, { merge: true });
+
+                    await db.collection('users_data').doc(currentUserId).set({
+                        doctorAvatarBase64: "",
+                        avatarUrl: ""
+                    }, { merge: true });
                 }
-            })
-            .catch(err => alert('خطأ في التسجيل: ' + err.message));
+            } catch (err) {
+                console.warn("Firestore register warning:", err);
+            }
+
+            if (isNewFounder) {
+                const expiryDate = new Date();
+                expiryDate.setFullYear(expiryDate.getFullYear() + 10);
+                localStorage.setItem('sub_activated_' + res.user.uid, 'true');
+                localStorage.setItem('sub_expiry_' + res.user.uid, expiryDate.toISOString());
+                setupFounderInterfaceAfterAuth();
+            } else {
+                startAccountDeletionWatcher(res.user.uid, finalEmail.toLowerCase());
+                setupViewerModePendingActivation();
+            }
+        } catch (err) {
+            alert('خطأ في التسجيل: ' + err.message);
+        }
     } else {
         let loginEmail = finalEmail;
         if (!identifier.includes('@')) {
@@ -2356,7 +2373,7 @@ function exportJsonBackup() {
 
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.90",
+        version: "17.91",
         ownerUid: ownerUid,
         patients: patients,
         trashBin: trashBin,
