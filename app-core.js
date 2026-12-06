@@ -360,6 +360,7 @@ function _bindFounderCodeGeneratorButtons() {
 // ==========================================
 function setupViewerModePendingActivation(messageText = 'أنت الآن في وضع المشاهدة — الحساب بانتظار التفعيل من قاعدة بيانات المشتركين أو عبر كود تفعيل لمرة واحدة.') {
     isSubscriptionExpired = true;
+    isUserSecretary = false;
 
     const authScreen = document.getElementById('authScreen');
     const activScreen = document.getElementById('activationScreen');
@@ -1409,6 +1410,10 @@ window.addEventListener("DOMContentLoaded", () => {
         const authScreen = document.getElementById('authScreen');
 
         if (user) {
+            if (window._isCreatingNewAccount) {
+                return;
+            }
+
             const userEmailLower = user.email ? user.email.toLowerCase() : '';
             const founderMail = (typeof FOUNDER_EMAIL !== 'undefined') ? FOUNDER_EMAIL.toLowerCase() : "admin@clinic.com";
             const isFounderUser = userEmailLower === founderMail || userEmailLower === "qqasim714@gmail.com";
@@ -1439,32 +1444,24 @@ window.addEventListener("DOMContentLoaded", () => {
             isUserSecretary = false;
 
             try {
-                const phoneOnly = userEmailLower.replace('@clinic.com', '');
-
-                let secQuery = await db.collection('network_hierarchy').where('secretaryEmail', '==', userEmailLower).get();
-                if (secQuery.empty) {
-                    secQuery = await db.collection('network_hierarchy').where('phone', '==', phoneOnly).get();
-                }
-
-                if (!secQuery.empty) {
-                    const doctorDoc = secQuery.docs[0];
-                    const docData = doctorDoc.data();
-                    if (docData.doctorUid) {
-                        dataOwnerUid = docData.doctorUid;
-                    } else {
-                        dataOwnerUid = doctorDoc.id;
-                    }
+                const directDoc = await db.collection('network_hierarchy').doc(user.uid).get();
+                if (directDoc.exists && directDoc.data().role === 'Secretary Node' && directDoc.data().doctorUid) {
+                    dataOwnerUid = directDoc.data().doctorUid;
                     sessionStorage.setItem('target_doctor_uid', dataOwnerUid);
                     isUserSecretary = true;
-                } else {
-                    const directDoc = await db.collection('network_hierarchy').doc(user.uid).get();
-                    if (directDoc.exists && directDoc.data().doctorUid) {
-                        dataOwnerUid = directDoc.data().doctorUid;
+                } else if (!directDoc.exists || directDoc.data().role !== 'Client Node') {
+                    const secQuery = await db.collection('network_hierarchy').where('secretaryEmail', '==', userEmailLower).get();
+                    if (!secQuery.empty) {
+                        const doctorDoc = secQuery.docs[0];
+                        const docData = doctorDoc.data();
+                        dataOwnerUid = docData.doctorUid || doctorDoc.id;
                         sessionStorage.setItem('target_doctor_uid', dataOwnerUid);
                         isUserSecretary = true;
                     } else {
                         sessionStorage.setItem('target_doctor_uid', user.uid);
                     }
+                } else {
+                    sessionStorage.setItem('target_doctor_uid', user.uid);
                 }
             } catch (e) {
                 console.log("Secretary query error:", e);
@@ -1568,7 +1565,6 @@ window.addEventListener("DOMContentLoaded", () => {
             updateFounderStorageVisibility();
         } else {
             if (window._isCreatingNewAccount) {
-                forceOpenAppContainerImmediately('viewer');
                 return;
             }
             if (patientsListenerUnsubscribe) patientsListenerUnsubscribe();
@@ -2015,12 +2011,15 @@ async function handleAuthSubmit(event) {
 
     if (isRegisterMode) {
         window._isCreatingNewAccount = true;
+        isUserSecretary = false;
+        isSubscriptionExpired = true;
         const phone = document.getElementById('regPhoneInput') ? document.getElementById('regPhoneInput').value.trim() : identifier;
 
         try {
             const res = await auth.createUserWithEmailAndPassword(finalEmail, pass);
             pendingUserPass = pass;
             currentUserId = res.user.uid;
+            isUserSecretary = false;
             sessionStorage.setItem('target_doctor_uid', currentUserId);
             clearSharedRxCacheOnAccountSwitch(currentUserId);
             localStorage.removeItem('clinic_doctor_avatar_' + currentUserId);
@@ -2029,7 +2028,14 @@ async function handleAuthSubmit(event) {
 
             const isNewFounder = finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com";
 
-            forceOpenAppContainerImmediately(isNewFounder ? 'founder' : 'viewer');
+            if (!isNewFounder) {
+                localStorage.removeItem('sub_activated_' + res.user.uid);
+                localStorage.removeItem('sub_expiry_' + res.user.uid);
+                showAllCardsForDoctor();
+                setupViewerModePendingActivation();
+            } else {
+                forceOpenAppContainerImmediately('founder');
+            }
 
             try {
                 await db.collection('deleted_accounts').doc(currentUserId).delete().catch(() => {});
@@ -2047,9 +2053,6 @@ async function handleAuthSubmit(event) {
                         createdAt: new Date().toISOString()
                     }, { merge: true });
                 } else {
-                    localStorage.removeItem('sub_activated_' + res.user.uid);
-                    localStorage.removeItem('sub_expiry_' + res.user.uid);
-
                     await db.collection('network_hierarchy').doc(currentUserId).set({
                         uid: currentUserId,
                         email: finalEmail.toLowerCase(),
@@ -2081,9 +2084,15 @@ async function handleAuthSubmit(event) {
                 localStorage.setItem('sub_expiry_' + res.user.uid, expiryDate.toISOString());
                 setupFounderInterfaceAfterAuth();
             } else {
+                isUserSecretary = false;
                 startAccountDeletionWatcher(res.user.uid, finalEmail.toLowerCase());
+                showAllCardsForDoctor();
                 setupViewerModePendingActivation();
             }
+
+            isRegisterMode = false;
+            const regBox = document.getElementById('registerPhoneBox');
+            if (regBox) regBox.style.display = 'none';
         } catch (err) {
             alert('خطأ في التسجيل: ' + err.message);
         } finally {
