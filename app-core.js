@@ -16,6 +16,60 @@ let _isForcedDeletionLogoutInProgress = false;
 const FOUNDER_DELETED_NOTICE_STORAGE_KEY = 'clinic_founder_deleted_notice_msg';
 const DEFAULT_FOUNDER_DELETED_MESSAGE = 'تم حذف الحساب بواسطة المؤسس';
 
+function resetAllStateForBrandNewAccount(newUid = '') {
+    try {
+        const keysToRemove = [
+            'clinic_dict',
+            'clinic_sec_account',
+            'clinic_specialty_config',
+            'clinic_custom_brand_name',
+            'doctor_rx_template',
+            'clinic_rx_image',
+            'doctor_rx_layout',
+            'doctor_rx_layout_mobile',
+            'doctor_rx_layout_tablet',
+            'doctor_rx_layout_desktop',
+            'clinic_rx_paper_size',
+            'clinic_doctor_avatar',
+            'clinic_doctor_avatar_default',
+            'clinic_doctor_avatar_guest'
+        ];
+        keysToRemove.forEach(k => localStorage.removeItem(k));
+
+        if (newUid) {
+            localStorage.removeItem('clinic_trash_' + newUid);
+            localStorage.removeItem('clinic_doctor_avatar_' + newUid);
+            localStorage.removeItem(getRxImageStorageKey(newUid));
+            localStorage.removeItem(getRxPaperSizeStorageKey(newUid));
+            localStorage.removeItem(getRxLayoutStorageKey(newUid, true));
+            localStorage.removeItem(getRxLayoutStorageKey(newUid, false));
+            localStorage.removeItem(getSubscriberBrandStorageKey(newUid));
+        }
+
+        sessionStorage.removeItem('current_screen');
+        sessionStorage.removeItem('header_title');
+        sessionStorage.removeItem('header_sub');
+        sessionStorage.removeItem('current_patient_id');
+    } catch (e) {
+        console.warn('Reset new account storage warning:', e);
+    }
+
+    if (typeof patients !== 'undefined') patients = [];
+    if (typeof trashBin !== 'undefined') trashBin = [];
+    if (typeof currentPatientId !== 'undefined') currentPatientId = null;
+    if (typeof currentDoctorRxImage !== 'undefined') currentDoctorRxImage = '';
+    if (typeof medicalDict !== 'undefined') {
+        medicalDict = {};
+    }
+    if (typeof secretaryAccount !== 'undefined') {
+        secretaryAccount = { email: '', password: '' };
+    }
+
+    if (typeof renderDoctorHeaderAvatarImage === 'function') {
+        renderDoctorHeaderAvatarImage('');
+    }
+}
+
 function forceOpenAppContainerImmediately(mode = 'viewer') {
     const authScreen = document.getElementById('authScreen');
     const activScreen = document.getElementById('activationScreen');
@@ -1510,29 +1564,37 @@ window.addEventListener("DOMContentLoaded", () => {
                     if (data.rxPaperSize) {
                         localStorage.setItem(getRxPaperSizeStorageKey(dataOwnerUid), data.rxPaperSize);
                     }
-                    if (data.dictionary) {
+                    if (data.dictionary && typeof data.dictionary === 'object') {
                         medicalDict = data.dictionary;
-                        if (!medicalDict.mh_history) medicalDict.mh_history = ["Appendectomy", "Cholecystectomy", "Penicillin Allergy"];
-                        if (!medicalDict.chief_complaint) medicalDict.chief_complaint = ["Cough and fever", "Severe headache", "Chest pain"];
-                        if (!medicalDict.history_present) medicalDict.history_present = ["Started 3 days ago, progressive"];
-                        if (!medicalDict.review_systems) medicalDict.review_systems = ["No fever, no shortness of breath"];
-                        if (!medicalDict.medical_report_title) medicalDict.medical_report_title = ["تقرير طبي", "إجازة مرضية", "معاينة طبية"];
-                        if (!medicalDict.medical_report_to) medicalDict.medical_report_to = ["إلى مستشفى الحكيم التعليمي", "إلى اللجان الطبية", "إلى من يهمه الأمر"];
-                        if (!medicalDict.medical_report_details) medicalDict.medical_report_details = ["حالة المريض مستقرة وتحت العلاج اللازم", "يعاني المريض من التهاب المفاصل وتحتاج حالته للراحة"];
-                        localStorage.setItem('clinic_dict', JSON.stringify(medicalDict));
+                    } else {
+                        medicalDict = {};
                     }
-                    if (data.trashBin) {
+                    localStorage.setItem('clinic_dict', JSON.stringify(medicalDict));
+
+                    if (Array.isArray(data.trashBin)) {
                         trashBin = data.trashBin;
-                        localStorage.setItem('clinic_trash_' + dataOwnerUid, JSON.stringify(trashBin));
+                    } else {
+                        trashBin = [];
                     }
+                    localStorage.setItem('clinic_trash_' + dataOwnerUid, JSON.stringify(trashBin));
+
                     if (data.secretaryAccount) {
                         secretaryAccount = data.secretaryAccount;
                         localStorage.setItem('clinic_sec_account', JSON.stringify(secretaryAccount));
+                    } else {
+                        secretaryAccount = { email: '', password: '' };
+                        localStorage.removeItem('clinic_sec_account');
                     }
                     if (data.specialtyConfig) {
                         specialtyConfig = data.specialtyConfig;
                         localStorage.setItem('clinic_specialty_config', JSON.stringify(specialtyConfig));
                     }
+                } else {
+                    medicalDict = {};
+                    trashBin = [];
+                    secretaryAccount = { email: '', password: '' };
+                    localStorage.setItem('clinic_dict', JSON.stringify({}));
+                    localStorage.setItem('clinic_trash_' + dataOwnerUid, JSON.stringify([]));
                 }
             }).catch(err => console.log(err));
 
@@ -2021,10 +2083,7 @@ async function handleAuthSubmit(event) {
             currentUserId = res.user.uid;
             isUserSecretary = false;
             sessionStorage.setItem('target_doctor_uid', currentUserId);
-            clearSharedRxCacheOnAccountSwitch(currentUserId);
-            localStorage.removeItem('clinic_doctor_avatar_' + currentUserId);
-            currentDoctorRxImage = '';
-            renderDoctorHeaderAvatarImage('');
+            resetAllStateForBrandNewAccount(currentUserId);
 
             const isNewFounder = finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com";
 
@@ -2070,7 +2129,11 @@ async function handleAuthSubmit(event) {
 
                     await db.collection('users_data').doc(currentUserId).set({
                         doctorAvatarBase64: "",
-                        avatarUrl: ""
+                        avatarUrl: "",
+                        dictionary: {},
+                        trashBin: [],
+                        rxImage: "",
+                        createdAt: new Date().toISOString()
                     }, { merge: true });
                 }
             } catch (err) {
