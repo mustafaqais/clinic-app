@@ -37,6 +37,7 @@ function resetAllStateForBrandNewAccount(newUid = '') {
         keysToRemove.forEach(k => localStorage.removeItem(k));
 
         if (newUid) {
+            localStorage.removeItem('clinic_dict_' + newUid);
             localStorage.removeItem('clinic_trash_' + newUid);
             localStorage.removeItem('clinic_doctor_avatar_' + newUid);
             localStorage.removeItem(getRxImageStorageKey(newUid));
@@ -44,6 +45,7 @@ function resetAllStateForBrandNewAccount(newUid = '') {
             localStorage.removeItem(getRxLayoutStorageKey(newUid, true));
             localStorage.removeItem(getRxLayoutStorageKey(newUid, false));
             localStorage.removeItem(getSubscriberBrandStorageKey(newUid));
+            localStorage.setItem('clinic_dict_initialized_' + newUid, 'true');
         }
 
         sessionStorage.removeItem('current_screen');
@@ -67,6 +69,29 @@ function resetAllStateForBrandNewAccount(newUid = '') {
 
     if (typeof renderDoctorHeaderAvatarImage === 'function') {
         renderDoctorHeaderAvatarImage('');
+    }
+}
+
+function ensureEmptyDictionaryForNewAccount(uid = getActiveRxOwnerUid()) {
+    if (!uid || uid === 'guest') return;
+    const initializedKey = 'clinic_dict_initialized_' + uid;
+    const isInitialized = localStorage.getItem(initializedKey) === 'true';
+
+    if (!isInitialized) {
+        if (typeof medicalDict !== 'undefined') {
+            medicalDict = {};
+        }
+        try {
+            localStorage.setItem('clinic_dict', JSON.stringify({}));
+            localStorage.setItem('clinic_dict_' + uid, JSON.stringify({}));
+            localStorage.setItem(initializedKey, 'true');
+        } catch (e) {}
+
+        if (navigator.onLine && typeof db !== 'undefined' && db && !isCurrentUserFounder()) {
+            db.collection('users_data').doc(String(uid)).set({
+                dictionary: {}
+            }, { merge: true }).catch(() => {});
+        }
     }
 }
 
@@ -1222,6 +1247,9 @@ function navigateTo(screenId, title = null, sub = 'Cloud Secure Dashboard', save
     if (!isSubscriptionExpired) {
         autoSaveMedicalRecord();
     }
+    if (screenId === 'dictScreen') {
+        ensureEmptyDictionaryForNewAccount(getActiveRxOwnerUid());
+    }
     hideAllScreensInner();
 
     const target = document.getElementById(screenId);
@@ -1570,6 +1598,8 @@ window.addEventListener("DOMContentLoaded", () => {
                         medicalDict = {};
                     }
                     localStorage.setItem('clinic_dict', JSON.stringify(medicalDict));
+                    localStorage.setItem('clinic_dict_' + dataOwnerUid, JSON.stringify(medicalDict));
+                    localStorage.setItem('clinic_dict_initialized_' + dataOwnerUid, 'true');
 
                     if (Array.isArray(data.trashBin)) {
                         trashBin = data.trashBin;
@@ -1590,10 +1620,12 @@ window.addEventListener("DOMContentLoaded", () => {
                         localStorage.setItem('clinic_specialty_config', JSON.stringify(specialtyConfig));
                     }
                 } else {
+                    ensureEmptyDictionaryForNewAccount(dataOwnerUid);
                     medicalDict = {};
                     trashBin = [];
                     secretaryAccount = { email: '', password: '' };
                     localStorage.setItem('clinic_dict', JSON.stringify({}));
+                    localStorage.setItem('clinic_dict_' + dataOwnerUid, JSON.stringify({}));
                     localStorage.setItem('clinic_trash_' + dataOwnerUid, JSON.stringify([]));
                 }
             }).catch(err => console.log(err));
@@ -2012,6 +2044,10 @@ function saveSettingsToCloudAndLocal() {
     const accountPaperSize = localStorage.getItem(getRxPaperSizeStorageKey(ownerUid)) || 'a4';
 
     localStorage.setItem('clinic_dict', JSON.stringify(medicalDict));
+    localStorage.setItem('clinic_dict_' + ownerUid, JSON.stringify(medicalDict));
+    if (medicalDict && typeof medicalDict === 'object' && Object.keys(medicalDict).length > 0) {
+        localStorage.setItem('clinic_dict_initialized_' + ownerUid, 'true');
+    }
     localStorage.setItem('clinic_sec_account', JSON.stringify(secretaryAccount));
     localStorage.setItem('clinic_specialty_config', JSON.stringify(specialtyConfig));
 
@@ -2084,6 +2120,7 @@ async function handleAuthSubmit(event) {
             isUserSecretary = false;
             sessionStorage.setItem('target_doctor_uid', currentUserId);
             resetAllStateForBrandNewAccount(currentUserId);
+            ensureEmptyDictionaryForNewAccount(currentUserId);
 
             const isNewFounder = finalEmail.toLowerCase() === founderMail || finalEmail.toLowerCase() === "qqasim714@gmail.com";
 
@@ -2550,6 +2587,10 @@ function restoreFromUploadedFile(input) {
 
                     if (ownerUid && ownerUid !== 'guest') {
                         localStorage.setItem('clinic_trash_' + ownerUid, JSON.stringify(trashBin));
+                        if (medicalDict && Object.keys(medicalDict).length > 0) {
+                            localStorage.setItem('clinic_dict_initialized_' + ownerUid, 'true');
+                            localStorage.setItem('clinic_dict_' + ownerUid, JSON.stringify(medicalDict));
+                        }
                     }
                     saveSettingsToCloudAndLocal();
                     syncLocalDataToCloud();
@@ -3259,3 +3300,18 @@ function showMainMenu() {
     const customBrandName = savedOwnerBrand || (!isCurrentUserFounder() ? localStorage.getItem('clinic_custom_brand_name') : '') || "نظام عيادة ماستر";
     navigateTo('mainScreen', customBrandName, translations[currentLang].headerSub);
 }
+
+// ==========================================
+// Hard Guard: Keep Medical Dictionary Empty for Brand-New Accounts
+// ==========================================
+const _origSaveSettingsToCloudAndLocalForDict = saveSettingsToCloudAndLocal;
+saveSettingsToCloudAndLocal = function () {
+    const uid = getActiveRxOwnerUid();
+    if (uid && uid !== 'guest' && typeof medicalDict !== 'undefined' && medicalDict && Object.keys(medicalDict).length > 0) {
+        try {
+            localStorage.setItem('clinic_dict_initialized_' + uid, 'true');
+            localStorage.setItem('clinic_dict_' + uid, JSON.stringify(medicalDict));
+        } catch (e) {}
+    }
+    return _origSaveSettingsToCloudAndLocalForDict.apply(this, arguments);
+};
