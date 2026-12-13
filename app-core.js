@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.94)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.95)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -2631,7 +2631,7 @@ function exportJsonBackup() {
 
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.94",
+        version: "17.95",
         ownerUid: ownerUid,
         patients: patients,
         trashBin: trashBin,
@@ -3445,28 +3445,3 @@ saveSettingsToCloudAndLocal = function () {
     }
     return _origSaveSettingsToCloudAndLocalForDict.apply(this, arguments);
 };
-
-// ==========================================
-// Observer Guard: Exclude Founder Account from Subscription/Renewal/Delete in Details Modal
-// ==========================================
-(function installFounderDetailsModalGuard() {
-    const observer = new MutationObserver(() => {
-        const modal = document.getElementById('subscriberDetailsModal');
-        if (!modal) return;
-        const isVisible = modal.style.display === 'flex' || modal.style.display === 'block' || window.getComputedStyle(modal).display !== 'none';
-        if (!isVisible) return;
-
-        const txt = (modal.textContent || '').toLowerCase();
-        if (txt.includes('musqaqa009@gmail.com') || txt.includes('qqasim714@gmail.com') || txt.includes('حساب المؤسس')) {
-            applyFounderExceptionToDetailsModal({ email: txt.includes('musqaqa009@gmail.com') ? 'musqaqa009@gmail.com' : '' });
-        }
-    });
-
-    if (document.body) {
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
-    } else {
-        window.addEventListener('DOMContentLoaded', () => {
-            observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
-        });
-    }
-})();
