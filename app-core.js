@@ -1222,15 +1222,11 @@ async function executeFounderSaveSubscriberAvatar() {
     const statusEl = document.getElementById('founderAvatarModalStatus');
     const confirmBtn = document.getElementById('founderConfirmAvatarBtn');
 
-    if (!targetUid) {
-        alert('⚠️ لم يتم تحديد حساب المشترك.');
-        return;
-    }
     if (!file) {
         alert('⚠️ يرجى اختيار صورة أولاً.');
         return;
     }
-    if (!navigator.onLine) {
+    if (!navigator.onLine || typeof db === 'undefined' || !db) {
         alert('⚠️ الاتصال بالإنترنت مطلوب لحفظ الصورة في حساب الدكتور.');
         return;
     }
@@ -1240,14 +1236,32 @@ async function executeFounderSaveSubscriberAvatar() {
         if (statusEl) statusEl.innerHTML = '⏳ جاري ضغط الصورة ورفعها إلى حساب الدكتور...';
 
         const compressedBase64 = await compressAvatarForSubscriber(file, 200, 0.72);
+        let resolvedUid = String(targetUid || '').trim();
+        const docRef = resolvedUid
+            ? await resolveSubscriberHierarchyDocRef(resolvedUid, targetEmail)
+            : (targetEmail ? await resolveSubscriberHierarchyDocRef(targetEmail, targetEmail) : null);
+
+        if (docRef && docRef.id) {
+            resolvedUid = docRef.id;
+        }
+
+        if (!resolvedUid && targetEmail) {
+            const q = await db.collection('network_hierarchy').where('email', '==', String(targetEmail).trim().toLowerCase()).limit(1).get().catch(() => null);
+            if (q && !q.empty) {
+                resolvedUid = q.docs[0].id;
+            }
+        }
+
+        if (!resolvedUid) {
+            throw new Error('لم يتم العثور على معرف حساب الدكتور.');
+        }
+
         const payload = {
+            uid: resolvedUid,
             doctorAvatarBase64: compressedBase64,
             avatarUrl: compressedBase64,
             avatarUpdatedAt: new Date().toISOString()
         };
-
-        const docRef = await resolveSubscriberHierarchyDocRef(targetUid, targetEmail);
-        const resolvedUid = (docRef && docRef.id) ? docRef.id : String(targetUid);
 
         if (docRef) {
             await docRef.set(payload, { merge: true });
@@ -1271,7 +1285,7 @@ async function executeFounderSaveSubscriberAvatar() {
         setTimeout(() => {
             closeFounderUploadAvatarModal();
             openNetworkHierarchy();
-        }, 600);
+        }, 500);
     } catch (err) {
         console.error('Error saving subscriber avatar:', err);
         if (statusEl) {
@@ -1661,7 +1675,7 @@ window.addEventListener("DOMContentLoaded", () => {
             db.collection('users_data').doc(dataOwnerUid).get({ source: 'server' }).catch(() => db.collection('users_data').doc(dataOwnerUid).get()).then(doc => {
                 if (doc.exists) {
                     const data = doc.data();
-                    const av = data.doctorAvatarBase64 || data.avatarUrl || '';
+                    const av = data.doctorAvatarBase64 || data.avatarUrl || localStorage.getItem('clinic_doctor_avatar_' + dataOwnerUid) || '';
                     if (av) {
                         localStorage.setItem('clinic_doctor_avatar_' + dataOwnerUid, av);
                         renderDoctorHeaderAvatarImage(av);
@@ -3445,3 +3459,185 @@ saveSettingsToCloudAndLocal = function () {
     }
     return _origSaveSettingsToCloudAndLocalForDict.apply(this, arguments);
 };
+
+// ==========================================
+// Permanent Subscriber Avatar Binding & Persistence Patch
+// ==========================================
+(function () {
+    function _extractTargetSubscriberFromModal() {
+        const modal = document.getElementById('subscriberDetailsModal');
+        if (!modal) return { uid: '', email: '', name: '' };
+
+        let uid = window.targetNodeUidForAvatar || window.targetNodeUidForNameEdit || window.selectedSubscriberUid || '';
+        let email = window.targetNodeEmailForAvatar || '';
+        let name = '';
+
+        const textLines = (modal.innerText || '')
+            .split('\n')
+            .map(s => s.trim())
+            .filter(Boolean);
+
+        for (const line of textLines) {
+            const emailMatch = line.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+            if (!email && emailMatch) {
+                email = emailMatch[0].trim();
+            }
+            if (!name && (line.startsWith('الاسم:') || line.startsWith('الاسم :'))) {
+                name = line.replace(/^الاسم\s*:\s*/i, '').trim();
+            }
+        }
+
+        if (!name) {
+            const hEl = modal.querySelector('h2, h3, h4');
+            if (hEl && hEl.textContent.trim()) {
+                name = hEl.textContent.trim();
+            }
+        }
+
+        return { uid: String(uid || '').trim(), email: String(email || '').trim(), name: String(name || '').trim() };
+    }
+
+    async function _resolveSubscriberUidAndRef(rawUid, rawEmail) {
+        let uid = String(rawUid || '').trim();
+        const email = String(rawEmail || '').trim().toLowerCase();
+
+        if (!uid && email && typeof db !== 'undefined' && db) {
+            const q = await db.collection('network_hierarchy').where('email', '==', email).limit(1).get().catch(() => null);
+            if (q && !q.empty) {
+                uid = q.docs[0].id;
+            }
+        }
+
+        const docRef = uid ? await resolveSubscriberHierarchyDocRef(uid, email) : null;
+        const resolvedUid = (docRef && docRef.id) ? docRef.id : uid;
+        return { uid: resolvedUid, docRef };
+    }
+
+    function _bindModalAvatarButtonDirectly() {
+        const modal = document.getElementById('subscriberDetailsModal');
+        if (!modal) return;
+
+        const info = _extractTargetSubscriberFromModal();
+        const buttons = modal.querySelectorAll('button');
+        buttons.forEach(btn => {
+            const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+            if (txt.includes('إضافة') && txt.includes('صورة')) {
+                btn.onclick = async function (e) {
+                    if (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                    const currentInfo = _extractTargetSubscriberFromModal();
+                    const resolved = await _resolveSubscriberUidAndRef(currentInfo.uid, currentInfo.email);
+                    promptFounderUploadAvatar(resolved.uid || currentInfo.uid, currentInfo.name, currentInfo.email);
+                };
+            }
+        });
+
+        if (info.uid || info.email) {
+            _resolveSubscriberUidAndRef(info.uid, info.email).then(async ({ uid, docRef }) => {
+                if (!uid || typeof db === 'undefined' || !db) return;
+                const hSnap = docRef ? await docRef.get({ source: 'server' }).catch(() => docRef.get()) : null;
+                const uSnap = await db.collection('users_data').doc(uid).get({ source: 'server' }).catch(() => db.collection('users_data').doc(uid).get().catch(() => null));
+                const hData = (hSnap && hSnap.exists) ? (hSnap.data() || {}) : {};
+                const uData = (uSnap && uSnap.exists) ? (uSnap.data() || {}) : {};
+                const avatar = hData.doctorAvatarBase64 || hData.avatarUrl || uData.doctorAvatarBase64 || uData.avatarUrl || localStorage.getItem('clinic_doctor_avatar_' + uid) || '';
+                if (!avatar) return;
+
+                try { localStorage.setItem('clinic_doctor_avatar_' + uid, avatar); } catch (e) {}
+
+                const topCircleImg = modal.querySelector('img');
+                if (topCircleImg) {
+                    topCircleImg.src = avatar;
+                    topCircleImg.style.display = 'block';
+                    topCircleImg.style.width = '100%';
+                    topCircleImg.style.height = '100%';
+                    topCircleImg.style.borderRadius = '50%';
+                    topCircleImg.style.objectFit = 'cover';
+                } else {
+                    const topAvatarBox = modal.querySelector('.rounded-full, .avatar, [class*="avatar"]');
+                    if (topAvatarBox) {
+                        topAvatarBox.innerHTML = `<img src="${avatar}" alt="Avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;">`;
+                    }
+                }
+            }).catch(() => {});
+        }
+    }
+
+    const _origOpenNetwork = window.openNetworkHierarchy;
+    if (typeof _origOpenNetwork === 'function') {
+        window.openNetworkHierarchy = async function () {
+            await _origOpenNetwork.apply(this, arguments);
+            if (!navigator.onLine || typeof db === 'undefined' || !db) return;
+
+            try {
+                const [hSnap, uSnap] = await Promise.all([
+                    db.collection('network_hierarchy').get({ source: 'server' }).catch(() => db.collection('network_hierarchy').get()),
+                    db.collection('users_data').get({ source: 'server' }).catch(() => db.collection('users_data').get())
+                ]);
+
+                const avatarByUid = {};
+                const avatarByEmail = {};
+
+                if (uSnap) {
+                    uSnap.forEach(doc => {
+                        const d = doc.data() || {};
+                        const av = d.doctorAvatarBase64 || d.avatarUrl || '';
+                        if (av) {
+                            avatarByUid[doc.id] = av;
+                            try { localStorage.setItem('clinic_doctor_avatar_' + doc.id, av); } catch (e) {}
+                        }
+                    });
+                }
+
+                if (hSnap) {
+                    hSnap.forEach(doc => {
+                        const d = doc.data() || {};
+                        const av = d.doctorAvatarBase64 || d.avatarUrl || avatarByUid[doc.id] || '';
+                        if (av) {
+                            avatarByUid[doc.id] = av;
+                            if (d.uid) avatarByUid[d.uid] = av;
+                            if (d.email) avatarByEmail[String(d.email).toLowerCase()] = av;
+                            try { localStorage.setItem('clinic_doctor_avatar_' + doc.id, av); } catch (e) {}
+                        }
+                    });
+                }
+
+                const networkScreen = document.getElementById('networkScreen');
+                if (!networkScreen) return;
+
+                const cards = networkScreen.querySelectorAll('div, button, li, tr');
+                cards.forEach(card => {
+                    const txt = card.innerText || '';
+                    let matchedAvatar = '';
+
+                    for (const [em, av] of Object.entries(avatarByEmail)) {
+                        if (em && txt.toLowerCase().includes(em)) {
+                            matchedAvatar = av;
+                            break;
+                        }
+                    }
+
+                    if (matchedAvatar) {
+                        const img = card.querySelector('img');
+                        if (img) {
+                            img.src = matchedAvatar;
+                            img.style.display = 'block';
+                            img.style.objectFit = 'cover';
+                            img.style.borderRadius = '50%';
+                        } else {
+                            const badge = card.querySelector('.avatar, .rounded-full, [class*="avatar"]');
+                            if (badge && badge.children.length === 0) {
+                                badge.innerHTML = `<img src="${matchedAvatar}" alt="Doctor" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;">`;
+                            }
+                        }
+                    }
+                });
+            } catch (e) {}
+        };
+    }
+
+    document.addEventListener('click', function () {
+        setTimeout(_bindModalAvatarButtonDirectly, 80);
+    }, true);
+})();
