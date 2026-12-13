@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.96 Safe Merged)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.96 Safe Merged + Save & Open Fix)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -2081,5 +2081,138 @@ function showMainMenu() {
 
     document.addEventListener('click', function () {
         setTimeout(_bindModalAvatarButtonDirectly, 80);
+    }, true);
+})();
+
+// ==========================================
+// Fix: Save & Open Medical Record Navigation
+// ==========================================
+(function () {
+    function _readNewPatientFormValues() {
+        const getVal = (id) => {
+            const el = document.getElementById(id);
+            return el ? String(el.value || '').trim() : '';
+        };
+
+        const name = getVal('pName') || getVal('patientName') || getVal('newPatientName');
+        const age = getVal('pAge') || getVal('patientAge');
+        const gender = getVal('pGender') || getVal('patientGender') || 'Male';
+        const city = getVal('pCity') || getVal('patientCity');
+        const marital = getVal('pMarital') || getVal('patientMarital') || 'Single';
+        const job = getVal('pJob') || getVal('patientJob') || 'Other';
+        const phone = getVal('pPhone') || getVal('patientPhone');
+        const date = getVal('pDate') || getVal('visitDate') || (typeof getTodayFormatted === 'function' ? getTodayFormatted() : new Date().toISOString().slice(0, 10));
+
+        return { name, age, gender, city, marital, job, phone, date };
+    }
+
+    async function saveAndOpenPatientRecord(event) {
+        if (event && typeof event.preventDefault === 'function') {
+            event.preventDefault();
+        }
+
+        if (typeof isSubscriptionExpired !== 'undefined' && isSubscriptionExpired && !isCurrentUserFounder()) {
+            alert('⚠️ الحساب حالياً في وضع المشاهدة ولا يسمح بإضافة ملف مريض قبل التفعيل.');
+            return;
+        }
+
+        const form = _readNewPatientFormValues();
+        if (!form.name) {
+            alert('⚠️ يرجى إدخال اسم المريض أولاً.');
+            const nameInput = document.getElementById('pName') || document.getElementById('patientName');
+            if (nameInput) nameInput.focus();
+            return;
+        }
+
+        const ownerUid = typeof getActiveRxOwnerUid === 'function' ? getActiveRxOwnerUid() : '';
+        if (!ownerUid || ownerUid === 'guest') {
+            alert('⚠️ يرجى تسجيل الدخول أولاً.');
+            return;
+        }
+
+        const newPatient = {
+            id: Date.now(),
+            name: form.name,
+            age: form.age,
+            gender: form.gender,
+            city: form.city,
+            maritalStatus: form.marital,
+            occupation: form.job,
+            phone: form.phone,
+            date: form.date,
+            createdAt: new Date().toISOString(),
+            visits: []
+        };
+
+        if (typeof patients !== 'undefined' && Array.isArray(patients)) {
+            const existingIdx = patients.findIndex(p => Number(p.id) === Number(newPatient.id));
+            if (existingIdx !== -1) patients[existingIdx] = newPatient;
+            else patients.unshift(newPatient);
+        }
+
+        if (typeof currentPatientId !== 'undefined') {
+            currentPatientId = newPatient.id;
+        }
+        try {
+            sessionStorage.setItem('current_patient_id', String(newPatient.id));
+        } catch (e) {}
+
+        if (typeof savePatientToCloudAndLocal === 'function') {
+            try {
+                savePatientToCloudAndLocal(newPatient);
+            } catch (e) {}
+        } else if (navigator.onLine && typeof db !== 'undefined' && db) {
+            db.collection('users_data').doc(ownerUid).collection('patients').doc(String(newPatient.id)).set(newPatient, { merge: true }).catch(() => {});
+        }
+
+        if (typeof openMedicalRecord === 'function') {
+            openMedicalRecord(newPatient.id, true);
+        } else if (typeof navigateTo === 'function') {
+            navigateTo('medicalRecordScreen', newPatient.name, 'سجل المريض الطبي', true);
+        }
+    }
+
+    function _bindSaveAndOpenButtons() {
+        const screen = document.getElementById('addPatientScreen');
+        if (!screen) return;
+
+        const buttons = screen.querySelectorAll('button');
+        buttons.forEach(btn => {
+            const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            if (
+                btn.id === 'saveAndOpenBtn' ||
+                btn.id === 'savePatientBtn' ||
+                txt.includes('save & open') ||
+                txt.includes('medical record') ||
+                txt.includes('حفظ')
+            ) {
+                btn.type = 'button';
+                btn.onclick = saveAndOpenPatientRecord;
+            }
+        });
+    }
+
+    window.saveAndOpenPatient = saveAndOpenPatientRecord;
+    window.saveNewPatient = saveAndOpenPatientRecord;
+    window.handleSaveAndOpenPatient = saveAndOpenPatientRecord;
+
+    const _origNavigateTo = window.navigateTo;
+    if (typeof _origNavigateTo === 'function') {
+        window.navigateTo = function (screenId) {
+            const res = _origNavigateTo.apply(this, arguments);
+            if (screenId === 'addPatientScreen') {
+                setTimeout(_bindSaveAndOpenButtons, 40);
+            }
+            return res;
+        };
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(_bindSaveAndOpenButtons, 100);
+    });
+    document.addEventListener('click', () => {
+        if (document.getElementById('addPatientScreen') && document.getElementById('addPatientScreen').style.display !== 'none') {
+            _bindSaveAndOpenButtons();
+        }
     }, true);
 })();
