@@ -1,5 +1,5 @@
 // ==========================================
-// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.93)
+// Clinic Master System - Part 1: Core, Auth, Subscriptions & Management (v17.94)
 // ==========================================
 
 window.targetNodeUidForNameEdit = window.targetNodeUidForNameEdit || null;
@@ -999,7 +999,7 @@ function applyCompactMedicalHistoryLayout() {
 }
 
 // ==========================================
-// Doctor Header Avatar Sync & Founder Upload
+// Doctor Header Avatar Sync & Founder Upload (Persistent Across Login/Logout)
 // ==========================================
 function renderDoctorHeaderAvatarImage(imageSrc) {
     const headerIconEl = document.querySelector('.header .header-icon');
@@ -1017,7 +1017,7 @@ function renderDoctorHeaderAvatarImage(imageSrc) {
     }
 }
 
-function compressAvatarForSubscriber(file, maxSize = 240, quality = 0.78) {
+function compressAvatarForSubscriber(file, maxSize = 200, quality = 0.72) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (e) => {
@@ -1054,20 +1054,17 @@ function compressAvatarForSubscriber(file, maxSize = 240, quality = 0.78) {
 }
 
 function subscribeToDoctorAvatarRealtime(ownerUid) {
-    try {
-        localStorage.removeItem('clinic_doctor_avatar');
-        localStorage.removeItem('clinic_doctor_avatar_default');
-        localStorage.removeItem('clinic_doctor_avatar_guest');
-    } catch (e) {}
-
     if (!ownerUid || ownerUid === 'guest') {
         renderDoctorHeaderAvatarImage('');
         return;
     }
 
-    const cacheKey = 'clinic_doctor_avatar_' + ownerUid;
-    const cachedAvatar = localStorage.getItem(cacheKey) || '';
-    renderDoctorHeaderAvatarImage(cachedAvatar);
+    const cleanUid = String(ownerUid).trim();
+    const cacheKey = 'clinic_doctor_avatar_' + cleanUid;
+    let resolvedAvatar = localStorage.getItem(cacheKey) || '';
+    if (resolvedAvatar) {
+        renderDoctorHeaderAvatarImage(resolvedAvatar);
+    }
 
     if (typeof _doctorHeaderAvatarUnsubscribe === 'function') {
         _doctorHeaderAvatarUnsubscribe();
@@ -1076,40 +1073,48 @@ function subscribeToDoctorAvatarRealtime(ownerUid) {
 
     if (typeof db === 'undefined' || !db) return;
 
+    let gotHierarchy = false;
+    let gotUsersData = false;
     let hierarchyAvatar = '';
     let usersDataAvatar = '';
 
     const syncResolvedAvatar = () => {
-        const finalAvatar = hierarchyAvatar || usersDataAvatar || '';
-        if (finalAvatar) {
-            localStorage.setItem(cacheKey, finalAvatar);
-            renderDoctorHeaderAvatarImage(finalAvatar);
-        } else {
-            localStorage.removeItem(cacheKey);
+        const candidate = hierarchyAvatar || usersDataAvatar || '';
+        if (candidate) {
+            resolvedAvatar = candidate;
+            try { localStorage.setItem(cacheKey, candidate); } catch (e) {}
+            renderDoctorHeaderAvatarImage(candidate);
+        } else if (gotHierarchy && gotUsersData) {
+            resolvedAvatar = '';
+            try { localStorage.removeItem(cacheKey); } catch (e) {}
             renderDoctorHeaderAvatarImage('');
         }
     };
 
     try {
-        const unsubHierarchy = db.collection('network_hierarchy').doc(String(ownerUid)).onSnapshot((snap) => {
+        const unsubHierarchy = db.collection('network_hierarchy').doc(cleanUid).onSnapshot((snap) => {
+            gotHierarchy = true;
             if (snap.exists) {
                 const d = snap.data() || {};
                 hierarchyAvatar = d.doctorAvatarBase64 || d.avatarUrl || '';
-            } else {
-                hierarchyAvatar = '';
             }
             syncResolvedAvatar();
-        }, () => {});
+        }, () => {
+            gotHierarchy = true;
+            syncResolvedAvatar();
+        });
 
-        const unsubUsersData = db.collection('users_data').doc(String(ownerUid)).onSnapshot((snap) => {
+        const unsubUsersData = db.collection('users_data').doc(cleanUid).onSnapshot((snap) => {
+            gotUsersData = true;
             if (snap.exists) {
                 const d = snap.data() || {};
                 usersDataAvatar = d.doctorAvatarBase64 || d.avatarUrl || '';
-            } else {
-                usersDataAvatar = '';
             }
             syncResolvedAvatar();
-        }, () => {});
+        }, () => {
+            gotUsersData = true;
+            syncResolvedAvatar();
+        });
 
         _doctorHeaderAvatarUnsubscribe = () => {
             try { unsubHierarchy(); } catch (e) {}
@@ -1211,6 +1216,7 @@ async function executeFounderSaveSubscriberAvatar() {
     }
 
     const targetUid = window.targetNodeUidForAvatar;
+    const targetEmail = window.targetNodeEmailForAvatar || '';
     const fileInput = document.getElementById('founderAvatarFileInput');
     const file = fileInput && fileInput.files ? fileInput.files[0] : null;
     const statusEl = document.getElementById('founderAvatarModalStatus');
@@ -1233,23 +1239,33 @@ async function executeFounderSaveSubscriberAvatar() {
         if (confirmBtn) confirmBtn.disabled = true;
         if (statusEl) statusEl.innerHTML = '⏳ جاري ضغط الصورة ورفعها إلى حساب الدكتور...';
 
-        const compressedBase64 = await compressAvatarForSubscriber(file, 240, 0.78);
+        const compressedBase64 = await compressAvatarForSubscriber(file, 200, 0.72);
         const payload = {
             doctorAvatarBase64: compressedBase64,
+            avatarUrl: compressedBase64,
             avatarUpdatedAt: new Date().toISOString()
         };
 
-        await db.collection('network_hierarchy').doc(String(targetUid)).set(payload, { merge: true });
-        await db.collection('users_data').doc(String(targetUid)).set(payload, { merge: true });
+        const docRef = await resolveSubscriberHierarchyDocRef(targetUid, targetEmail);
+        const resolvedUid = (docRef && docRef.id) ? docRef.id : String(targetUid);
+
+        if (docRef) {
+            await docRef.set(payload, { merge: true });
+        }
+        await db.collection('network_hierarchy').doc(resolvedUid).set(payload, { merge: true });
+        await db.collection('users_data').doc(resolvedUid).set(payload, { merge: true });
+
+        try {
+            localStorage.setItem('clinic_doctor_avatar_' + resolvedUid, compressedBase64);
+        } catch (e) {}
 
         const activeOwnerUid = sessionStorage.getItem('target_doctor_uid') || currentUserId;
-        if (activeOwnerUid && String(activeOwnerUid) === String(targetUid)) {
-            localStorage.setItem('clinic_doctor_avatar_' + targetUid, compressedBase64);
+        if (activeOwnerUid && String(activeOwnerUid) === String(resolvedUid)) {
             renderDoctorHeaderAvatarImage(compressedBase64);
         }
 
         if (statusEl) {
-            statusEl.innerHTML = '✅ تم حفظ الصورة وستظهر وتتحمل مباشرة في حساب الدكتور!';
+            statusEl.innerHTML = '✅ تم حفظ الصورة في حساب الدكتور وستبقى محفوظة حتى بعد تسجيل الخروج!';
         }
 
         setTimeout(() => {
@@ -1297,8 +1313,9 @@ function syncLocalDataToCloud() {
     const accountRxImage = localStorage.getItem(getRxImageStorageKey(ownerUid)) || '';
     const accountRxLayout = getRxLayoutForOwner(ownerUid);
     const accountPaperSize = localStorage.getItem(getRxPaperSizeStorageKey(ownerUid)) || 'a4';
+    const accountAvatar = localStorage.getItem('clinic_doctor_avatar_' + ownerUid) || '';
 
-    db.collection('users_data').doc(ownerUid).set({
+    const syncPayload = {
         rxImage: accountRxImage,
         rxLayout: accountRxLayout,
         rxPaperSize: accountPaperSize,
@@ -1307,7 +1324,13 @@ function syncLocalDataToCloud() {
         secretaryAccount: secretaryAccount,
         specialtyConfig: specialtyConfig,
         updatedAt: new Date().toISOString()
-    }, { merge: true }).catch(err => console.log("Settings sync error:", err));
+    };
+    if (accountAvatar) {
+        syncPayload.doctorAvatarBase64 = accountAvatar;
+        syncPayload.avatarUrl = accountAvatar;
+    }
+
+    db.collection('users_data').doc(ownerUid).set(syncPayload, { merge: true }).catch(err => console.log("Settings sync error:", err));
 }
 
 let screenHistory = ['mainScreen'];
@@ -1351,7 +1374,9 @@ function navigateTo(screenId, title = null, sub = 'Cloud Secure Dashboard', save
     const cachedAvatar = (ownerUid && ownerUid !== 'guest')
         ? (localStorage.getItem('clinic_doctor_avatar_' + ownerUid) || '')
         : '';
-    renderDoctorHeaderAvatarImage(cachedAvatar);
+    if (cachedAvatar) {
+        renderDoctorHeaderAvatarImage(cachedAvatar);
+    }
 
     if (saveState) {
         sessionStorage.setItem('current_screen', screenId);
@@ -1532,12 +1557,6 @@ function toggleDarkMode() {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
-    try {
-        localStorage.removeItem('clinic_doctor_avatar');
-        localStorage.removeItem('clinic_doctor_avatar_default');
-        localStorage.removeItem('clinic_doctor_avatar_guest');
-    } catch (e) {}
-
     const pDateEl = document.getElementById('pDate');
     if (pDateEl) pDateEl.value = getTodayFormatted();
     applyLanguage();
@@ -1545,7 +1564,6 @@ window.addEventListener("DOMContentLoaded", () => {
     applyCompactMedicalHistoryLayout();
     renderFounderDeletedNoticeOnAuthScreen();
     _bindFounderCodeGeneratorButtons();
-    renderDoctorHeaderAvatarImage('');
 
     if (!navigator.onLine) {
         const bar = document.getElementById('networkStatusBar');
@@ -1620,14 +1638,17 @@ window.addEventListener("DOMContentLoaded", () => {
             }
 
             clearSharedRxCacheOnAccountSwitch(dataOwnerUid);
-            currentDoctorRxImage = '';
-            renderDoctorHeaderAvatarImage('');
+            currentDoctorRxImage = loadRxTemplateForOwner(dataOwnerUid);
+
+            const cachedOwnerAvatar = localStorage.getItem('clinic_doctor_avatar_' + dataOwnerUid) || '';
+            if (cachedOwnerAvatar) {
+                renderDoctorHeaderAvatarImage(cachedOwnerAvatar);
+            }
 
             if (!isFounderUser) {
                 startAccountDeletionWatcher(user.uid, userEmailLower);
             }
 
-            currentDoctorRxImage = loadRxTemplateForOwner(dataOwnerUid);
             subscribeToDoctorAvatarRealtime(dataOwnerUid);
             await loadDoctorBranding(dataOwnerUid);
 
@@ -1637,16 +1658,13 @@ window.addEventListener("DOMContentLoaded", () => {
                 patientsListenerUnsubscribe();
             }
 
-            db.collection('users_data').doc(dataOwnerUid).get().then(doc => {
+            db.collection('users_data').doc(dataOwnerUid).get({ source: 'server' }).catch(() => db.collection('users_data').doc(dataOwnerUid).get()).then(doc => {
                 if (doc.exists) {
                     const data = doc.data();
                     const av = data.doctorAvatarBase64 || data.avatarUrl || '';
                     if (av) {
                         localStorage.setItem('clinic_doctor_avatar_' + dataOwnerUid, av);
                         renderDoctorHeaderAvatarImage(av);
-                    } else {
-                        localStorage.removeItem('clinic_doctor_avatar_' + dataOwnerUid);
-                        renderDoctorHeaderAvatarImage('');
                     }
                     if (data.rxImage) {
                         currentDoctorRxImage = data.rxImage;
@@ -1763,24 +1781,24 @@ async function loadDoctorBranding(ownerUid) {
         if (!ownerUid || !db) return;
         const docRef = await resolveSubscriberHierarchyDocRef(ownerUid);
         const snap = docRef ? await docRef.get({ source: 'server' }).catch(() => docRef.get()) : null;
+        const usersSnap = await db.collection('users_data').doc(String(ownerUid)).get({ source: 'server' }).catch(() => db.collection('users_data').doc(String(ownerUid)).get().catch(() => null));
 
-        if (snap && snap.exists) {
-            const data = snap.data() || {};
-            const isFounderAccount = isFounderAccountRecord(data, ownerUid);
-            const resolvedName = isFounderAccount
-                ? (data.doctorName || 'Dr. Mustafa Qais')
-                : (data.doctorName || data.name || data.displayName || 'حساب طبيب');
+        const hData = (snap && snap.exists) ? (snap.data() || {}) : {};
+        const uData = (usersSnap && usersSnap.exists) ? (usersSnap.data() || {}) : {};
 
-            applySubscriberHeaderBrand(resolvedName, ownerUid);
+        const isFounderAccount = isFounderAccountRecord(hData, ownerUid);
+        const resolvedName = isFounderAccount
+            ? (hData.doctorName || uData.doctorName || 'Dr. Mustafa Qais')
+            : (hData.doctorName || hData.name || hData.displayName || uData.doctorName || 'حساب طبيب');
 
-            const avatarVal = data.doctorAvatarBase64 || data.avatarUrl || '';
-            if (avatarVal) {
-                localStorage.setItem('clinic_doctor_avatar_' + ownerUid, avatarVal);
-                renderDoctorHeaderAvatarImage(avatarVal);
-            } else {
-                localStorage.removeItem('clinic_doctor_avatar_' + ownerUid);
-                renderDoctorHeaderAvatarImage('');
-            }
+        applySubscriberHeaderBrand(resolvedName, ownerUid);
+
+        const avatarVal = hData.doctorAvatarBase64 || hData.avatarUrl || uData.doctorAvatarBase64 || uData.avatarUrl || localStorage.getItem('clinic_doctor_avatar_' + ownerUid) || '';
+        if (avatarVal) {
+            try { localStorage.setItem('clinic_doctor_avatar_' + ownerUid, avatarVal); } catch (e) {}
+            renderDoctorHeaderAvatarImage(avatarVal);
+        } else {
+            renderDoctorHeaderAvatarImage('');
         }
     } catch (e) {
         console.log("Branding load error:", e);
@@ -2116,6 +2134,7 @@ function saveSettingsToCloudAndLocal() {
     const accountRxImage = localStorage.getItem(getRxImageStorageKey(ownerUid)) || currentDoctorRxImage || '';
     const accountRxLayout = getRxLayoutForOwner(ownerUid);
     const accountPaperSize = localStorage.getItem(getRxPaperSizeStorageKey(ownerUid)) || 'a4';
+    const accountAvatar = localStorage.getItem('clinic_doctor_avatar_' + ownerUid) || '';
 
     localStorage.setItem('clinic_dict', JSON.stringify(medicalDict));
     localStorage.setItem('clinic_dict_' + ownerUid, JSON.stringify(medicalDict));
@@ -2126,7 +2145,7 @@ function saveSettingsToCloudAndLocal() {
     localStorage.setItem('clinic_specialty_config', JSON.stringify(specialtyConfig));
 
     if (navigator.onLine) {
-        db.collection('users_data').doc(ownerUid).set({
+        const settingsPayload = {
             rxImage: accountRxImage,
             rxLayout: accountRxLayout,
             rxPaperSize: accountPaperSize,
@@ -2134,7 +2153,13 @@ function saveSettingsToCloudAndLocal() {
             secretaryAccount: secretaryAccount,
             specialtyConfig: specialtyConfig,
             updatedAt: new Date().toISOString()
-        }, { merge: true }).catch(err => console.log("Settings save error:", err));
+        };
+        if (accountAvatar) {
+            settingsPayload.doctorAvatarBase64 = accountAvatar;
+            settingsPayload.avatarUrl = accountAvatar;
+        }
+
+        db.collection('users_data').doc(ownerUid).set(settingsPayload, { merge: true }).catch(err => console.log("Settings save error:", err));
     }
 }
 
@@ -2343,14 +2368,17 @@ async function handleAuthSubmit(event) {
                 }
 
                 clearSharedRxCacheOnAccountSwitch(dataOwnerUid);
-                currentDoctorRxImage = '';
-                renderDoctorHeaderAvatarImage('');
+                currentDoctorRxImage = loadRxTemplateForOwner(dataOwnerUid);
+
+                const cachedOwnerAvatar = localStorage.getItem('clinic_doctor_avatar_' + dataOwnerUid) || '';
+                if (cachedOwnerAvatar) {
+                    renderDoctorHeaderAvatarImage(cachedOwnerAvatar);
+                }
 
                 if (!isFounderLogin) {
                     startAccountDeletionWatcher(res.user.uid, loginEmailLower);
                 }
 
-                currentDoctorRxImage = loadRxTemplateForOwner(dataOwnerUid);
                 subscribeToDoctorAvatarRealtime(dataOwnerUid);
                 await loadDoctorBranding(dataOwnerUid);
 
@@ -2603,7 +2631,7 @@ function exportJsonBackup() {
 
     const backupData = {
         exportDate: new Date().toISOString(),
-        version: "17.93",
+        version: "17.94",
         ownerUid: ownerUid,
         patients: patients,
         trashBin: trashBin,
