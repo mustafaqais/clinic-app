@@ -580,7 +580,7 @@
             <div class="input-wrapper"><input type="text" id="activationInput" placeholder="Enter code..." style="text-align: center; letter-spacing: 2px; text-transform: uppercase;"></div>
         </div>
         <button class="btn-main" style="max-width: 400px;" onclick="verifyActivationCode()" id="btnActivate">Activate System</button>
-        <button class="btn-main" style="max-width: 400px; background: #64748b; margin-top: 8px;" onclick="cancelRenewal()">رجوع</button>
+        <button class="btn-main" style="max-width: 400px; background: #64748b; margin-top: 8px;" onclick="cancelRenewal()" id="btnCancelRenew">رجوع</button>
     </div>
 
     <div id="appContainer" style="display: none; flex: 1; flex-direction: column; overflow: hidden;">
@@ -591,7 +591,7 @@
                     <i class="fa-solid fa-arrow-left"></i> <span id="txtBack">Back</span>
                 </button>
                 <button id="mainMenuBtn" onclick="showMainMenu()">
-                    <i class="fa-solid fa-house"></i> القائمة
+                    <i class="fa-solid fa-house"></i> <span id="txtMainMenu">القائمة</span>
                 </button>
             </div>
 
@@ -754,14 +754,14 @@
 
             <div id="specialtiesDashboardScreen" style="display: none;">
                 <div class="group-card">
-                    <div style="font-family:'El Messiri',serif; font-size:1.15rem; font-weight:700; color:#0f172a; margin-bottom:10px;">
+                    <div style="font-family:'El Messiri',serif; font-size:1.15rem; font-weight:700; color:#0f172a; margin-bottom:10px;" id="specDashTitle">
                         <i class="fa-solid fa-sliders" style="color:#6366f1;"></i> لوحة تحكم الاختصاصات والحقول الطبية
                     </div>
-                    <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 16px; line-height: 1.5;">
+                    <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 16px; line-height: 1.5;" id="specDashSub">
                         قم بتفعيل المربعات والأقسام التي تحتاجها في عيادتك لكي تظهر تلقائياً داخل سجل المريض لكل زيارة. يمكنك تفعيل الحقول الخاصة باختصاصك أو دمج عدة اختصاصات معاً بحرية تامة!
                     </p>
 
-                    <div style="margin-bottom: 14px; font-weight: 800; font-size: 0.85rem; color: #0f766e;"><i class="fa-solid fa-check-double"></i> الحقول الأساسية المشتركة:</div>
+                    <div style="margin-bottom: 14px; font-weight: 800; font-size: 0.85rem; color: #0f766e;" id="specCoreTitle"><i class="fa-solid fa-check-double"></i> الحقول الأساسية المشتركة:</div>
                     <div class="checkbox-grid" style="grid-template-columns: 1fr; gap: 8px; margin-bottom: 16px;">
                         <label class="checkbox-item"><input type="checkbox" id="mod_medHistory" checked> <span>التاريخ المرضي والأمراض المزمنة (Medical History)</span></label>
                         <label class="checkbox-item"><input type="checkbox" id="mod_chiefComplaint" checked> <span>الشكوى الرئيسية (Chief Complaint)</span></label>
@@ -775,7 +775,7 @@
                         <label class="checkbox-item"><input type="checkbox" id="mod_attachments" checked> <span>مرفقات الصور والتقارير والكاميرا (Attachments & Scanner)</span></label>
                     </div>
 
-                    <div style="margin-bottom: 14px; font-weight: 800; font-size: 0.85rem; color: #0284c7;"><i class="fa-solid fa-stethoscope"></i> الحقول التخصصية المتقدمة:</div>
+                    <div style="margin-bottom: 14px; font-weight: 800; font-size: 0.85rem; color: #0284c7;" id="specAdvTitle"><i class="fa-solid fa-stethoscope"></i> الحقول التخصصية المتقدمة:</div>
                     <div class="checkbox-grid" style="grid-template-columns: 1fr; gap: 8px; margin-bottom: 16px;">
                         <label class="checkbox-item"><input type="checkbox" id="mod_obsGyn"> <span><b>النسائية والتوليد:</b> (LMP, EDD, Gravidity/Parity, أسابيع الحمل)</span></label>
                         <label class="checkbox-item"><input type="checkbox" id="mod_ortho"> <span><b>العظام والمفاصل والكسور:</b> (فحص مدى الحركة, درجة الخشونة, الفحص الفيزيائي)</span></label>
@@ -787,7 +787,7 @@
                         <label class="checkbox-item"><input type="checkbox" id="mod_cardio"> <span><b>القلبية والتداخلية (Cardiology):</b> (تخطيط القلب ECG, أصوات القلب, فحص الإجهاد)</span></label>
                     </div>
 
-                    <button class="btn-main" onclick="saveSpecialtiesDashboardConfig()" style="background: #6366f1;">
+                    <button class="btn-main" onclick="saveSpecialtiesDashboardConfig()" id="btnSaveSpecConfig" style="background: #6366f1;">
                         <i class="fa-solid fa-floppy-disk"></i> حفظ إعدادات الاختصاصات والحقول
                     </button>
                 </div>
@@ -951,14 +951,14 @@
                 </div>
 
                 <div id="founderStorageBox" class="group-card" style="display: none; border-color: #0d9488; background: #f0fdfa;">
-                    <div style="font-family:'El Messiri',serif; font-size:1.05rem; font-weight:700; color:#0f172a; margin-bottom:8px;">
+                    <div style="font-family:'El Messiri',serif; font-size:1.05rem; font-weight:700; color:#0f172a; margin-bottom:8px;" id="founderStorageTitle">
                         <i class="fa-solid fa-hard-drive" style="color:#0d9488;"></i> استهلاك ذاكرة الفايربيس (للمؤسس فقط)
                     </div>
                     <div id="firebaseStorageUsageText" style="font-size:0.85rem; color:#334155; margin-bottom:10px;">
                         جاري تجهيز فحص المساحة...
                     </div>
                     <div id="firebaseStorageBreakdown" class="storage-breakdown-list" style="margin-bottom: 12px;"></div>
-                    <button type="button" class="btn-main" onclick="calculateTotalFirebaseStorage()" style="background:#0d9488;">
+                    <button type="button" class="btn-main" onclick="calculateTotalFirebaseStorage()" id="btnRefreshStorage" style="background:#0d9488;">
                         <i class="fa-solid fa-rotate"></i> تحديث فحص المساحة
                     </button>
                 </div>
@@ -992,7 +992,7 @@
                             </div>
 
                             <div class="field-box" style="flex: 1;">
-                                <span class="field-label">المحافظة (اختياري)</span>
+                                <span class="field-label" id="lblPatCity">المحافظة (اختياري)</span>
                                 <div class="input-wrapper"><input type="text" id="pCity" placeholder="مثال: بغداد، ميسان..."></div>
                             </div>
                         </div>
@@ -1144,14 +1144,14 @@
                                 <option value="scans" id="optCatScans">Radiology & Scans</option>
                                 <option value="notes" id="optCatNotes">Diagnosis & Notes</option>
                                 <option value="mh_history" id="optCatMh">Medical History Terms</option>
-                                <option value="chief_complaint">الشكوى الرئيسية (Chief Complaint)</option>
-                                <option value="history_present">تاريخ المرض الحالي (HPI)</option>
-                                <option value="review_systems">مراجعة الأنظمة (ROS)</option>
+                                <option value="chief_complaint" id="optCatChief">الشكوى الرئيسية (Chief Complaint)</option>
+                                <option value="history_present" id="optCatHpi">تاريخ المرض الحالي (HPI)</option>
+                                <option value="review_systems" id="optCatRos">مراجعة الأنظمة (ROS)</option>
                             </select>
                         </div>
                     </div>
 
-                    <button type="button" class="btn-main" onclick="openBulkAddModal()" style="background: #0d9488; margin-bottom: 12px;">
+                    <button type="button" class="btn-main" onclick="openBulkAddModal()" id="btnBulkAddDict" style="background: #0d9488; margin-bottom: 12px;">
                         <i class="fa-solid fa-list-check"></i> 📋 إضافة قائمة كاملة دفعة واحدة (Bulk Add)
                     </button>
 
@@ -1197,21 +1197,21 @@
 <div id="editPatientModal" class="modal-overlay" style="display: none;">
     <div class="modal-body" style="max-width: 450px; text-align: left; direction: ltr; background: #ffffff; border-radius: 14px; padding: 20px;">
         <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <h3 style="margin:0; color:#0f172a;"><i class="fa-solid fa-pen-to-square" style="color:#0d9488;"></i> تعديل بيانات المريض</h3>
+            <h3 style="margin:0; color:#0f172a;" id="editPatModalTitle"><i class="fa-solid fa-pen-to-square" style="color:#0d9488;"></i> تعديل بيانات المريض</h3>
             <button class="modal-close" onclick="closeEditPatientModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         
         <div class="field-box" style="margin-bottom: 10px;">
-            <span class="field-label">Full Name</span>
+            <span class="field-label" id="lblEditPName">Full Name</span>
             <div class="input-wrapper"><input type="text" id="editPName"></div>
         </div>
         <div style="display: flex; gap: 8px;">
             <div class="field-box" style="flex: 1; margin-bottom: 10px;">
-                <span class="field-label">Age</span>
+                <span class="field-label" id="lblEditPAge">Age</span>
                 <div class="input-wrapper"><input type="number" id="editPAge"></div>
             </div>
             <div class="field-box" style="flex: 1; margin-bottom: 10px;">
-                <span class="field-label">Gender</span>
+                <span class="field-label" id="lblEditPGender">Gender</span>
                 <div class="input-wrapper">
                     <select id="editPGender">
                         <option value="Male">Male</option>
@@ -1220,12 +1220,12 @@
                 </div>
             </div>
             <div class="field-box" style="flex: 1; margin-bottom: 10px;">
-                <span class="field-label">المحافظة (اختياري)</span>
+                <span class="field-label" id="lblEditPCity">المحافظة (اختياري)</span>
                 <div class="input-wrapper"><input type="text" id="editPCity" placeholder="المحافظة..."></div>
             </div>
         </div>
         <div class="field-box" style="margin-bottom: 10px;">
-            <span class="field-label">Marital Status</span>
+            <span class="field-label" id="lblEditPMarital">Marital Status</span>
             <div class="input-wrapper">
                 <select id="editPMarital">
                     <option value="Single">Single</option>
@@ -1236,7 +1236,7 @@
             </div>
         </div>
         <div class="field-box" style="margin-bottom: 10px;">
-            <span class="field-label">Occupation</span>
+            <span class="field-label" id="lblEditPJob">Occupation</span>
             <div class="input-wrapper">
                 <select id="editPJob">
                     <option value="Employee">Employee</option>
@@ -1248,11 +1248,11 @@
             </div>
         </div>
         <div class="field-box" style="margin-bottom: 16px;">
-            <span class="field-label">Phone Number</span>
+            <span class="field-label" id="lblEditPPhone">Phone Number</span>
             <div class="input-wrapper"><input type="tel" id="editPPhone"></div>
         </div>
 
-        <button type="button" class="btn-main" onclick="saveEditedPatient()" style="background: #0d9488; width: 100%;">
+        <button type="button" class="btn-main" onclick="saveEditedPatient()" id="btnSaveEditPat" style="background: #0d9488; width: 100%;">
             <i class="fa-solid fa-floppy-disk"></i> حفظ التعديلات
         </button>
     </div>
@@ -1262,11 +1262,11 @@
 <div id="medHistoryModal" class="modal-overlay" style="display: none;">
     <div class="modal-body" style="max-width: 500px; text-align: left; direction: ltr; background: #ffffff; border-radius: 14px; padding: 20px; max-height: 90vh; overflow-y: auto;">
         <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <h3 style="margin:0; color:#0f172a;"><i class="fa-solid fa-notes-medical" style="color:#0d9488;"></i> التاريخ المرضي والأمراض المزمنة</h3>
+            <h3 style="margin:0; color:#0f172a;" id="mhModalTitle"><i class="fa-solid fa-notes-medical" style="color:#0d9488;"></i> التاريخ المرضي والأمراض المزمنة</h3>
             <button class="modal-close" onclick="closeMedHistoryModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
 
-        <div style="margin-bottom: 12px; font-weight: 700; font-size: 0.85rem; color: #0f766e;">الأمراض المزمنة الشائعة:</div>
+        <div style="margin-bottom: 12px; font-weight: 700; font-size: 0.85rem; color: #0f766e;" id="mhCommonTitle">الأمراض المزمنة الشائعة:</div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; direction: rtl; text-align: right;">
             <label style="font-size: 0.8rem; display:flex; align-items:center; gap:6px;"><input type="checkbox" class="mh-cd" value="HTN (ضغط الدم)"> HTN (ضغط الدم)</label>
             <label style="font-size: 0.8rem; display:flex; align-items:center; gap:6px;"><input type="checkbox" class="mh-cd" value="DM (السكري)"> DM (السكري)</label>
@@ -1275,59 +1275,59 @@
         </div>
 
         <div class="field-box" style="margin-bottom: 10px;">
-            <label style="font-size: 0.8rem; display:flex; align-items:center; gap:6px; margin-bottom:6px;"><input type="checkbox" id="mh-other-check" onchange="toggleOtherInput()"> أمراض أخرى</label>
+            <label style="font-size: 0.8rem; display:flex; align-items:center; gap:6px; margin-bottom:6px;"><input type="checkbox" id="mh-other-check" onchange="toggleOtherInput()"> <span id="mhOtherLabel">أمراض أخرى</span></label>
             <div class="input-wrapper" id="mh-other-box" style="display: none;"><input type="text" id="mh-cd-other" placeholder="اكتب الأمراض الأخرى..."></div>
         </div>
 
         <div class="field-box" style="margin-bottom: 10px;">
-            <span class="field-label">دخول المستشفى السابق (Previous Admissions)</span>
+            <span class="field-label" id="lblMhAdm">دخول المستشفى السابق (Previous Admissions)</span>
             <div class="input-wrapper"><input type="text" id="mh-prev-admission"></div>
         </div>
         <div class="field-box" style="margin-bottom: 10px;">
-            <span class="field-label">العمليات الجراحية السابقة (Past Surgeries)</span>
+            <span class="field-label" id="lblMhSurg">العمليات الجراحية السابقة (Past Surgeries)</span>
             <div class="input-wrapper"><input type="text" id="mh-past-surgery"></div>
         </div>
         <div class="field-box" style="margin-bottom: 10px;">
-            <span class="field-label">التاريخ العائلي (Family History)</span>
+            <span class="field-label" id="lblMhFam">التاريخ العائلي (Family History)</span>
             <div class="input-wrapper"><input type="text" id="mh-family-history"></div>
         </div>
         <div class="field-box" style="margin-bottom: 10px;">
-            <span class="field-label">حساسية الأدوية (Drug Allergies)</span>
+            <span class="field-label" id="lblMhAllergy">حساسية الأدوية (Drug Allergies)</span>
             <div class="input-wrapper"><input type="text" id="mh-drug-allergy"></div>
         </div>
         <div class="field-box" style="margin-bottom: 10px;">
-            <span class="field-label">الأدوية المزمنة الحالية (Chronic Medications)</span>
+            <span class="field-label" id="lblMhDrugs">الأدوية المزمنة الحالية (Chronic Medications)</span>
             <div class="input-wrapper"><input type="text" id="mh-chronic-drugs"></div>
         </div>
 
         <div style="display: flex; gap: 8px; margin-bottom: 10px;">
             <div class="field-box" style="flex: 1; margin-bottom: 0;">
-                <span class="field-label">التدخين</span>
+                <span class="field-label" id="lblMhSmoke">التدخين</span>
                 <div class="input-wrapper">
                     <select id="mh-smoking">
-                        <option value="Non-smoker">غير مدخن</option>
-                        <option value="Smoker">مدخن</option>
-                        <option value="Ex-smoker">مدخن سابق</option>
+                        <option value="Non-smoker" id="optNonSmoker">غير مدخن</option>
+                        <option value="Smoker" id="optSmoker">مدخن</option>
+                        <option value="Ex-smoker" id="optExSmoker">مدخن سابق</option>
                     </select>
                 </div>
             </div>
             <div class="field-box" style="flex: 1; margin-bottom: 0;">
-                <span class="field-label">الكحول</span>
+                <span class="field-label" id="lblMhAlc">الكحول</span>
                 <div class="input-wrapper">
                     <select id="mh-alcohol">
-                        <option value="Non-drinker">لا يتعاطى</option>
-                        <option value="Drinker">يتعاطى</option>
+                        <option value="Non-drinker" id="optNonDrinker">لا يتعاطى</option>
+                        <option value="Drinker" id="optDrinker">يتعاطى</option>
                     </select>
                 </div>
             </div>
         </div>
 
         <div class="field-box" style="margin-bottom: 16px;">
-            <span class="field-label">ملاحظات إضافية</span>
+            <span class="field-label" id="lblMhNotes">ملاحظات إضافية</span>
             <div class="input-wrapper"><textarea id="mh-notes" rows="2" placeholder="ملاحظات..."></textarea></div>
         </div>
 
-        <button type="button" class="btn-main" onclick="closeMedHistoryModal()" style="background: #0d9488; width: 100%;">
+        <button type="button" class="btn-main" onclick="closeMedHistoryModal()" id="btnSaveMh" style="background: #0d9488; width: 100%;">
             <i class="fa-solid fa-floppy-disk"></i> حفظ وإغلاق
         </button>
     </div>
@@ -1337,23 +1337,23 @@
 <div id="bmiCalculatorModal" class="modal-overlay" style="display: none;">
     <div class="modal-body" style="max-width: 400px; text-align: left; direction: ltr; background: #ffffff; border-radius: 14px; padding: 20px;">
         <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <h3 style="margin:0; color:#0f172a;"><i class="fa-solid fa-calculator" style="color:#0284c7;"></i> حساب مؤشر كتلة الجسم (BMI)</h3>
+            <h3 style="margin:0; color:#0f172a;" id="bmiModalTitle"><i class="fa-solid fa-calculator" style="color:#0284c7;"></i> حساب مؤشر كتلة الجسم (BMI)</h3>
             <button class="modal-close" onclick="closeBmiModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="field-box" style="margin-bottom: 10px;">
-            <span class="field-label">الوزن (kg)</span>
+            <span class="field-label" id="lblBmiWeight">الوزن (kg)</span>
             <div class="input-wrapper"><input type="number" id="bmiWeight" placeholder="70" oninput="calculateBmiLive()"></div>
         </div>
         <div class="field-box" style="margin-bottom: 14px;">
-            <span class="field-label">الطول (cm)</span>
+            <span class="field-label" id="lblBmiHeight">الطول (cm)</span>
             <div class="input-wrapper"><input type="number" id="bmiHeight" placeholder="175" oninput="calculateBmiLive()"></div>
         </div>
         <div style="text-align: center; background: #f8fafc; padding: 12px; border-radius: 10px; margin-bottom: 14px;">
-            <span style="font-size: 0.8rem; color: #64748b; display: block;">النتيجة:</span>
+            <span style="font-size: 0.8rem; color: #64748b; display: block;" id="lblBmiResult">النتيجة:</span>
             <div id="bmiScoreDisplay" style="font-size: 1.8rem; font-weight: 800; color: #0f172a; margin: 4px 0;">—</div>
-            <div id="bmiBadgeContainer"><span class="bmi-badge" style="background:#f1f5f9; color:#64748b;">أدخل الوزن والطول للحساب</span></div>
+            <div id="bmiBadgeContainer"><span class="bmi-badge" id="bmiHintBadge" style="background:#f1f5f9; color:#64748b;">أدخل الوزن والطول للحساب</span></div>
         </div>
-        <button type="button" class="btn-main" onclick="closeBmiModal()" style="background: #0284c7; width: 100%;">حفظ وإغلاق</button>
+        <button type="button" class="btn-main" onclick="closeBmiModal()" id="btnCloseBmi" style="background: #0284c7; width: 100%;">حفظ وإغلاق</button>
     </div>
 </div>
 
@@ -1361,7 +1361,7 @@
 <div id="rxModal" class="modal-overlay" style="display: none;">
     <div class="modal-body" style="max-width: 580px; text-align: left; direction: ltr; background: #f8fafc; border-radius: 14px; padding: 15px;">
         <div class="modal-header" style="direction: ltr; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <h3 style="font-family: 'El Messiri', serif; margin:0; color:#0f172a;"><i class="fa-solid fa-file-prescription" style="color:#0d9488;"></i> Print RX Prescription</h3>
+            <h3 style="font-family: 'El Messiri', serif; margin:0; color:#0f172a;" id="rxModalTitle"><i class="fa-solid fa-file-prescription" style="color:#0d9488;"></i> Print RX Prescription</h3>
             <button class="modal-close" onclick="closeRxModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         
@@ -1371,7 +1371,7 @@
                 <button type="button" onclick="setRxPaperSize('a4')" style="background:#e2e8f0; border:none; padding:2px 8px; border-radius:4px; font-size:0.7rem; cursor:pointer; font-weight:700;">A4</button>
                 <button type="button" onclick="setRxPaperSize('a5')" style="background:#e2e8f0; border:none; padding:2px 8px; border-radius:4px; font-size:0.7rem; cursor:pointer; font-weight:700;">A5</button>
                 <button type="button" id="rxConfigToggleBtn" onclick="toggleRxConfigMode()" style="background: #f0fdfa; color: #0d9488; border: 1px solid #0d9488; border-radius: 8px; padding: 4px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer;">
-                    <i class="fa-solid fa-sliders"></i> ضبط الأماكن والخطوط
+                    <i class="fa-solid fa-sliders"></i> <span id="txtRxLayoutBtn">ضبط الأماكن والخطوط</span>
                 </button>
             </div>
         </div>
@@ -1428,10 +1428,10 @@
             <button id="rxSaveLayoutBtn" class="btn-main" onclick="saveRxLayoutPositions()" style="display: none; background: #0284c7;">
                 <i class="fa-solid fa-floppy-disk"></i> حفظ مواقع الأجزاء والترتيب الثابت
             </button>
-            <button type="button" class="btn-main" onclick="printPrescriptionDirectly()" style="font-family: 'El Messiri', sans-serif; background: #16a34a; width: 100%;">
+            <button type="button" class="btn-main" onclick="printPrescriptionDirectly()" id="btnPrintRxDirect" style="font-family: 'El Messiri', sans-serif; background: #16a34a; width: 100%;">
                 <i class="fa-solid fa-print"></i> Print Prescription (Direct Print)
             </button>
-            <button type="button" class="btn-main" onclick="openPrescriptionPDF()" style="font-family: 'El Messiri', sans-serif; background: #0284c7; width: 100%;">
+            <button type="button" class="btn-main" onclick="openPrescriptionPDF()" id="btnSaveRxPdf" style="font-family: 'El Messiri', sans-serif; background: #0284c7; width: 100%;">
                 <i class="fa-solid fa-file-pdf"></i> Save as PDF File
             </button>
         </div>
@@ -1442,7 +1442,7 @@
 <div id="medicalReportModal" class="modal-overlay" style="display: none;">
     <div class="modal-body" style="max-width: 580px; text-align: left; direction: ltr; background: #f8fafc; border-radius: 14px; padding: 15px;">
         <div class="modal-header" style="direction: ltr; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <h3 style="font-family: 'El Messiri', serif; margin:0; color:#0f172a;"><i class="fa-solid fa-file-medical" style="color:#0d9488;"></i> معاينة وطباعة التقرير الطبي</h3>
+            <h3 style="font-family: 'El Messiri', serif; margin:0; color:#0f172a;" id="repModalTitle"><i class="fa-solid fa-file-medical" style="color:#0d9488;"></i> معاينة وطباعة التقرير الطبي</h3>
             <button class="modal-close" onclick="closeMedicalReportModal()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         
@@ -1450,7 +1450,7 @@
             <span style="font-size: 0.72rem; color: #64748b;" id="repModeHint">تقرير طبي مستقل</span>
             <div style="display:flex; gap:6px;">
                 <button type="button" id="repConfigToggleBtn" onclick="toggleRepConfigMode()" style="background: #f0fdfa; color: #0d9488; border: 1px solid #0d9488; border-radius: 8px; padding: 4px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer;">
-                    <i class="fa-solid fa-sliders"></i> ضبط الأماكن والخطوط
+                    <i class="fa-solid fa-sliders"></i> <span id="txtRepLayoutBtn">ضبط الأماكن والخطوط</span>
                 </button>
             </div>
         </div>
@@ -1507,7 +1507,7 @@
             <button id="repSaveLayoutBtn" class="btn-main" onclick="saveRepLayoutPositions()" style="display: flex; background: #0284c7; align-items: center; justify-content: center; gap: 6px;">
                 <i class="fa-solid fa-floppy-disk"></i> حفظ مواقع التقرير والترتيب الثابت
             </button>
-            <button type="button" class="btn-main" onclick="printMedicalReportDirectly()" style="font-family: 'El Messiri', sans-serif; background: #16a34a; width: 100%;">
+            <button type="button" class="btn-main" onclick="printMedicalReportDirectly()" id="btnPrintRepDirect" style="font-family: 'El Messiri', sans-serif; background: #16a34a; width: 100%;">
                 <i class="fa-solid fa-print"></i> Print Medical Report (Direct Print)
             </button>
         </div>
@@ -1518,12 +1518,12 @@
 <div id="confirmDeleteAttachmentModal" class="modal-overlay" style="display: none; z-index: 99999;">
     <div class="modal-body" style="max-width: 340px; text-align: center; background: #ffffff; border-radius: 16px; padding: 22px; font-family: 'El Messiri', sans-serif;">
         <div style="font-size: 2.2rem; color: #ef4444; margin-bottom: 10px;"><i class="fa-solid fa-triangle-exclamation"></i></div>
-        <div style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-bottom: 6px;">تأكيد الحذف</div>
-        <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 18px;">هل أنت متأكد من حذف هذا المرفق؟ لا يمكن التراجع عن هذا الإجراء.</p>
+        <div style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-bottom: 6px;" id="delAttachTitle">تأكيد الحذف</div>
+        <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 18px;" id="delAttachSub">هل أنت متأكد من حذف هذا المرفق؟ لا يمكن التراجع عن هذا الإجراء.</p>
         
         <div style="display: flex; gap: 8px;">
             <button type="button" id="confirmDeleteAttachBtn" style="flex: 1; background: #ef4444; color: white; border: none; border-radius: 8px; padding: 9px; font-weight: 700; cursor: pointer; font-family: 'El Messiri', sans-serif;">نعم، حذف</button>
-            <button type="button" onclick="closeConfirmDeleteAttachmentModal()" style="flex: 1; background: #64748b; color: white; border: none; border-radius: 8px; padding: 9px; font-weight: 700; cursor: pointer; font-family: 'El Messiri', sans-serif;">إلغاء</button>
+            <button type="button" onclick="closeConfirmDeleteAttachmentModal()" id="btnCancelDelAttach" style="flex: 1; background: #64748b; color: white; border: none; border-radius: 8px; padding: 9px; font-weight: 700; cursor: pointer; font-family: 'El Messiri', sans-serif;">إلغاء</button>
         </div>
     </div>
 </div>
@@ -1541,12 +1541,394 @@
         };
     }
 
+    // قاموس ترجمة شامل بـ JavaScript لتغطية النصوص الإنجليزية والعربية في index.html
+    const UI_I18N_DICT = {
+        ar: {
+            htmlLang: 'ar',
+            dir: 'rtl',
+            networkStatusBar: '⚠️ وضع عدم الاتصال - التغييرات محفوظة محلياً وستتم مزامنتها عند توفر الإنترنت',
+            authTitle: 'تسجيل الدخول',
+            authSubText: 'تسجيل الدخول إلى نظام العيادة السحابي',
+            lblEmail: 'البريد الإلكتروني / رقم الموبايل',
+            authEmailPh: 'user@clinic.com أو 07700000000',
+            lblRegPhone: 'رقم الموبايل (اختياري)',
+            lblPass: 'كلمة المرور',
+            forgotPassBtn: 'هل نسيت كلمة المرور؟',
+            authSubmitBtn: 'تسجيل الدخول',
+            authSwitchText: 'ليس لديك حساب؟ <span onclick="toggleAuthMode()">سجل الآن</span>',
+            activTitle: 'مطلوب تفعيل الحساب',
+            activSub: 'يرجى إدخال كود التجربة (14 يوم)، التمديد (7 أيام)، أو الاشتراك السنوي.',
+            lblActivCode: 'كود التفعيل / الاشتراك',
+            activationInputPh: 'أدخل الكود...',
+            btnActivate: 'تفعيل النظام',
+            btnCancelRenew: 'رجوع',
+            txtBack: 'رجوع',
+            txtMainMenu: 'القائمة',
+            dropDarkModeText: 'وضع الظلام الطبي',
+            dropSupportText: 'الدعم الفني',
+            dropLogoutText: 'تسجيل الخروج',
+            headerTitle: 'نظام عيادة ماستر',
+            headerSub: 'لوحة التحكم السحابية الآمنة',
+            subBannerTitle: '<i class="fa-solid fa-clock"></i> الاشتراك الفعّال',
+            btnRenew: 'تجديد بالكود',
+            founderPanelTitle: '🔑 مولّد الأكواد (المؤسس):',
+            dynamicFounderCode: 'اضغط على الأزرار أعلاه لتوليد كود',
+            keyTypeHint: 'اختر النوع لإنشاء كود صالح.',
+            secGroup1: '<i class="fa-solid fa-stethoscope"></i> العمليات اليومية',
+            menuNewPatientTitle: 'مريض جديد',
+            menuNewPatientSub: 'تسجيل وحفظ السجلات',
+            menuArchiveTitle: 'أرشيف المرضى',
+            menuArchiveSub: 'البحث وسجل الزيارات',
+            secGroup2: '<i class="fa-solid fa-file-prescription"></i> الروشتة والأدوات الطبية',
+            menuRxTitle: 'قالب الروشتة',
+            menuRxSub: 'صورة ترويسة الوصفة الطبية',
+            menuSpecTitle: 'لوحة تحكم الاختصاصات',
+            menuSpecSub: 'تخصيص وتفعيل الحقول الطبية',
+            menuDictTitle: 'القاموس الطبي',
+            menuDictSub: 'إدارة الأدوية والجرعات',
+            secGroup3: '<i class="fa-solid fa-chart-pie"></i> التقارير والإحصاءات',
+            menuAnalyticsTitle: 'تحليلات وإحصاءات العيادة',
+            menuAnalyticsSub: 'مؤشرات الأداء، نسب المرضى وأكثر الأدوية وصفاً',
+            secGroup4: '<i class="fa-solid fa-shield-halved"></i> النظام والصيانة',
+            menuBackupTitle: 'النسخ الاحتياطي والاستعادة',
+            menuBackupSub: 'تصدير أو رفع ملف البيانات',
+            menuTrashTitle: 'سلة المحذوفات',
+            menuTrashSub: 'استعادة العناصر المحذوفة',
+            menuSettingsTitle: 'إعدادات الحساب',
+            menuSettingsSub: 'خيارات البريد وكلمة المرور',
+            menuPermTitle: 'إدارة السكرتير',
+            menuPermSub: 'إنشاء حساب والصلاحيات',
+            menuNetTitle: 'قاعدة بيانات الشبكة',
+            menuNetSub: 'المستخدمون وبيانات الدخول',
+            permHeadTitle: '<i class="fa-solid fa-user-shield" style="color:#d946ef;"></i> حساب السكرتير والصلاحيات',
+            permHeadSub: 'أنشئ أو حدّث بيانات دخول السكرتير واختر الصلاحيات المسموحة له.',
+            lblSecEmail: 'البريد الإلكتروني للسكرتير',
+            lblSecPass: 'كلمة مرور السكرتير',
+            btnSaveSec: '<i class="fa-solid fa-user-plus"></i> حفظ حساب السكرتير',
+            btnDelSec: '<i class="fa-solid fa-trash"></i> حذف الحساب',
+            lblFeatPerm: 'صلاحيات الميزات:',
+            pNewPat: '🟢 تسجيل مريض جديد والمعلومات الشخصية',
+            pArch: '🟢 أرشيف المرضى والبحث والمرفقات',
+            pVitals: '🟢 العلامات الحيوية وحاسبة كتلة الجسم',
+            pRx: '🔴 ترويسة قالب الروشتة (للطبيب فقط)',
+            pDict: '🔴 القاموس الطبي (للطبيب فقط)',
+            pAnalytics: '🔴 تحليلات العيادة (للطبيب فقط)',
+            pBackup: '🔴 النسخ الاحتياطي والاستعادة (للطبيب فقط)',
+            pTrash: '🔴 سلة المحذوفات (للطبيب فقط)',
+            pSettings: '🔴 إعدادات الحساب (للطبيب فقط)',
+            btnSavePerms: '<i class="fa-solid fa-floppy-disk"></i> حفظ الصلاحيات',
+            backupHeadTitle: '<i class="fa-solid fa-database" style="color:#4f46e5;"></i> مدير النسخ الاحتياطي المباشر',
+            backupHeadSub: 'صدّر نسخة احتياطية كاملة لقاعدة البيانات أو ارفع ملف نسخة (.json أو .txt) لاستعادة البيانات فوراً.',
+            btnExport: '<i class="fa-solid fa-download"></i> تصدير ملف النسخة الاحتياطية',
+            lblUploadBackup: '<i class="fa-solid fa-file-arrow-up"></i> رفع ملف النسخة الاحتياطية مباشرة (موصى به)',
+            settingsHeadTitle: '<i class="fa-solid fa-user-shield" style="color:#0d9488;"></i> الأمان وإعدادات الحساب',
+            lblCurrEmail: 'البريد الإلكتروني الحالي',
+            lblNewEmail: 'البريد الإلكتروني الجديد',
+            newAccountEmailPh: 'أدخل البريد الجديد...',
+            lblConfirmPass: 'كلمة المرور الحالية (لتأكيد تغيير البريد)',
+            btnUpdateEmail: '<i class="fa-solid fa-envelope"></i> تحديث البريد الإلكتروني',
+            lblNewPass: 'كلمة المرور الجديدة',
+            btnUpdatePass: '<i class="fa-solid fa-key"></i> تغيير كلمة المرور',
+            txtForgotReset: 'هل نسيت كلمة المرور وتريد إعادة تعيينها عبر البريد؟',
+            btnSendReset: '<i class="fa-solid fa-paper-plane"></i> إرسال رابط إعادة تعيين كلمة المرور',
+            statTotLabel: '<i class="fa-solid fa-users" style="color:#0d9488;"></i> إجمالي المرضى',
+            statTodayLabel: '<i class="fa-solid fa-calendar-check" style="color:#0284c7;"></i> زيارات اليوم',
+            statMaleLabel: '<i class="fa-solid fa-mars" style="color:#0369a1;"></i> المرضى الذكور',
+            statFemaleLabel: '<i class="fa-solid fa-venus" style="color:#be185d;"></i> المرضى الإناث',
+            statRatioTitle: '<i class="fa-solid fa-chart-bar" style="color:#0d9488;"></i> نسبة توزيع الجنس',
+            statTopDrugsTitle: '<i class="fa-solid fa-pills" style="color:#0d9488;"></i> أكثر الأدوية وصفاً',
+            patInfoTitle: '<i class="fa-solid fa-id-card"></i> المعلومات الشخصية',
+            lblPatName: 'الاسم الكامل *',
+            pNamePh: 'أدخل الاسم الكامل للمريض...',
+            lblPatAge: 'العمر *',
+            pAgePh: 'العمر...',
+            lblPatGender: 'الجنس',
+            optSelGender: 'اختر الجنس',
+            optMale: 'ذكر',
+            optFemale: 'أنثى',
+            lblPatMarital: 'الحالة الاجتماعية',
+            optSelMarital: 'اختر الحالة',
+            optSingle: 'أعزب / عزباء',
+            optMarried: 'متزوج / متزوجة',
+            optDivorced: 'مطلق / مطلقة',
+            optWidow: 'أرمل / أرملة',
+            lblPatJob: 'المهنة',
+            optSelJob: 'اختر المهنة',
+            optJobEmp: 'موظف',
+            optJobFree: 'كسب حر',
+            optJobHouse: 'ربة بيت',
+            optJobStud: 'طالب',
+            optJobOther: 'أخرى',
+            lblPatPhone: 'رقم الهاتف',
+            lblPatDate: 'تاريخ الزيارة الأولى',
+            btnSavePatRec: '<i class="fa-solid fa-floppy-disk"></i> حفظ وفتح السجل الطبي',
+            rxTemplHead: '<i class="fa-solid fa-prescription-bottle-medical" style="color:#0d9488;"></i> قالب روشتة العيادة',
+            rxTemplSub: 'ارفع أو غيّر صورة ترويسة الوصفة الطبية الرسمية.',
+            noRxText: 'لم يتم رفع صورة ترويسة روشتة مخصصة بعد.',
+            lblSelectRxImg: 'اختر صورة الروشتة',
+            btnSaveRxImg: '<i class="fa-solid fa-cloud-arrow-up"></i> حفظ صورة الروشتة المضغوطة',
+            searchInputPh: '🔍 ابحث بالاسم أو رقم الهاتف...',
+            optAllGenders: 'جميع الأجناس',
+            optFilterMale: 'ذكر',
+            optFilterFemale: 'أنثى',
+            optAllAges: 'جميع الفئات العمرية',
+            optChild: 'أطفال (< 18)',
+            optAdult: 'بالغون (18 - 50)',
+            optSenior: 'كبار السن (> 50)',
+            trashTitleText: '<i class="fa-solid fa-trash-can"></i> سلة المحذوفات',
+            txtEmptyTrash: 'إفراغ السلة',
+            trashSubText: 'يمكنك استعادة المرضى أو الزيارات المحذوفة إلى مواقعها الأصلية فوراً، أو إفراغ السلة بالكامل.',
+            txtEdit: 'تعديل',
+            txtDelete: 'حذف',
+            btnAddVisitMain: '<i class="fa-solid fa-calendar-plus"></i> + إضافة زيارة جديدة',
+            lblDictCat: 'التصنيف',
+            optCatDrugs: 'الأدوية والجرعات',
+            optCatLabs: 'تحاليل المختبر',
+            optCatScans: 'الأشعة والرنين',
+            optCatNotes: 'التشخيص والملاحظات',
+            optCatMh: 'مصطلحات التاريخ المرضي',
+            netTitle: '<i class="fa-solid fa-sitemap" style="color:#9333ea;"></i> قاعدة بيانات المستخدمين وكلمات المرور',
+            rxModalTitle: '<i class="fa-solid fa-file-prescription" style="color:#0d9488;"></i> طباعة الروشتة الطبية',
+            rxModeHint: 'الروشتة جاهزة',
+            btnPrintRxDirect: '<i class="fa-solid fa-print"></i> طباعة الروشتة (طباعة مباشرة)',
+            btnSaveRxPdf: '<i class="fa-solid fa-file-pdf"></i> حفظ كملف PDF',
+            btnPrintRepDirect: '<i class="fa-solid fa-print"></i> طباعة التقرير الطبي (طباعة مباشرة)',
+            footerText: 'شبكة نظام عيادة ماستر v17.85'
+        },
+        en: {
+            htmlLang: 'en',
+            dir: 'ltr',
+            networkStatusBar: '⚠️ Offline Mode - Changes saved locally, will sync when online',
+            authTitle: 'User Login',
+            authSubText: 'Sign in to Clinic Cloud System',
+            lblEmail: 'Email / Phone Number',
+            authEmailPh: 'user@clinic.com or 07700000000',
+            lblRegPhone: 'Phone Number (Optional)',
+            lblPass: 'Password',
+            forgotPassBtn: 'Forgot password?',
+            authSubmitBtn: 'Login',
+            authSwitchText: 'Don\'t have an account? <span onclick="toggleAuthMode()">Register now</span>',
+            activTitle: 'Account Activation Required',
+            activSub: 'Please enter your 14-Day Trial, 7-Day Extension, or Annual Subscription code.',
+            lblActivCode: 'Activation / Subscription Code',
+            activationInputPh: 'Enter code...',
+            btnActivate: 'Activate System',
+            btnCancelRenew: 'Back',
+            txtBack: 'Back',
+            txtMainMenu: 'Menu',
+            dropDarkModeText: 'Medical Dark Mode',
+            dropSupportText: 'Technical Support',
+            dropLogoutText: 'Logout',
+            headerTitle: 'Clinic Master System',
+            headerSub: 'Secure Cloud Control Panel',
+            subBannerTitle: '<i class="fa-solid fa-clock"></i> Active Subscription',
+            btnRenew: 'Renew with Code',
+            founderPanelTitle: '🔑 Code Generator (Founder):',
+            dynamicFounderCode: 'Click buttons above to generate key',
+            keyTypeHint: 'Select type to create valid code.',
+            secGroup1: '<i class="fa-solid fa-stethoscope"></i> Daily Operations',
+            menuNewPatientTitle: 'New Patient',
+            menuNewPatientSub: 'Register & save records',
+            menuArchiveTitle: 'Patients Archive',
+            menuArchiveSub: 'Search & visit history',
+            secGroup2: '<i class="fa-solid fa-file-prescription"></i> RX & Medical Tools',
+            menuRxTitle: 'RX Template',
+            menuRxSub: 'Prescription header image',
+            menuSpecTitle: 'Specialties Dashboard',
+            menuSpecSub: 'Customize & enable medical fields',
+            menuDictTitle: 'Medical Dictionary',
+            menuDictSub: 'Manage drugs & doses',
+            secGroup3: '<i class="fa-solid fa-chart-pie"></i> Reports & Stats',
+            menuAnalyticsTitle: 'Clinic Analytics & Stats',
+            menuAnalyticsSub: 'Performance metrics, patient ratios & top prescribed medications',
+            secGroup4: '<i class="fa-solid fa-shield-halved"></i> System & Maintenance',
+            menuBackupTitle: 'Backup & Restore',
+            menuBackupSub: 'Export or upload data file',
+            menuTrashTitle: 'Trash Bin',
+            menuTrashSub: 'Recover deleted items',
+            menuSettingsTitle: 'Account Settings',
+            menuSettingsSub: 'Email & password options',
+            menuPermTitle: 'Secretary Management',
+            menuPermSub: 'Create account & permissions',
+            menuNetTitle: 'Network Database',
+            menuNetSub: 'Users & credentials',
+            permHeadTitle: '<i class="fa-solid fa-user-shield" style="color:#d946ef;"></i> Secretary Account & Permissions',
+            permHeadSub: 'Create or update the secretary login credentials, and select the specific features you wish to grant them.',
+            lblSecEmail: 'Secretary Email Address',
+            lblSecPass: 'Secretary Password',
+            btnSaveSec: '<i class="fa-solid fa-user-plus"></i> Save Secretary Account',
+            btnDelSec: '<i class="fa-solid fa-trash"></i> Delete Account',
+            lblFeatPerm: 'Feature Permissions:',
+            pNewPat: '🟢 Register New Patient & Personal Info',
+            pArch: '🟢 Patients Archive, Search & Attachments',
+            pVitals: '🟢 Vital Signs & BMI Calculator',
+            pRx: '🔴 RX Template Header (Doctor Only)',
+            pDict: '🔴 Medical Dictionary (Doctor Only)',
+            pAnalytics: '🔴 Clinic Analytics (Doctor Only)',
+            pBackup: '🔴 Backup & Restore (Doctor Only)',
+            pTrash: '🔴 Trash Bin (Doctor Only)',
+            pSettings: '🔴 Account Settings (Doctor Only)',
+            btnSavePerms: '<i class="fa-solid fa-floppy-disk"></i> Save Permissions',
+            backupHeadTitle: '<i class="fa-solid fa-database" style="color:#4f46e5;"></i> Direct Backup Manager',
+            backupHeadSub: 'Export your full database backup or upload a backup file (.json or .txt) directly to restore all data instantly!',
+            btnExport: '<i class="fa-solid fa-download"></i> Export Backup File',
+            lblUploadBackup: '<i class="fa-solid fa-file-arrow-up"></i> Upload Backup File Directly (Recommended)',
+            settingsHeadTitle: '<i class="fa-solid fa-user-shield" style="color:#0d9488;"></i> Security & Account Settings',
+            lblCurrEmail: 'Current Email Address',
+            lblNewEmail: 'New Email Address',
+            newAccountEmailPh: 'Enter new email...',
+            lblConfirmPass: 'Current Password (To Confirm Email Change)',
+            btnUpdateEmail: '<i class="fa-solid fa-envelope"></i> Update Email Address',
+            lblNewPass: 'New Password',
+            btnUpdatePass: '<i class="fa-solid fa-key"></i> Change Password',
+            txtForgotReset: 'Forgot password and want to reset via email?',
+            btnSendReset: '<i class="fa-solid fa-paper-plane"></i> Send Password Reset Link',
+            statTotLabel: '<i class="fa-solid fa-users" style="color:#0d9488;"></i> Total Patients',
+            statTodayLabel: '<i class="fa-solid fa-calendar-check" style="color:#0284c7;"></i> Today\'s Visits',
+            statMaleLabel: '<i class="fa-solid fa-mars" style="color:#0369a1;"></i> Male Patients',
+            statFemaleLabel: '<i class="fa-solid fa-venus" style="color:#be185d;"></i> Female Patients',
+            statRatioTitle: '<i class="fa-solid fa-chart-bar" style="color:#0d9488;"></i> Gender Distribution Ratio',
+            statTopDrugsTitle: '<i class="fa-solid fa-pills" style="color:#0d9488;"></i> Top Prescribed Medications',
+            patInfoTitle: '<i class="fa-solid fa-id-card"></i> Personal Information',
+            lblPatName: 'Full Name *',
+            pNamePh: 'Enter patient full name...',
+            lblPatAge: 'Age *',
+            pAgePh: 'Age...',
+            lblPatGender: 'Gender',
+            optSelGender: 'Select Gender',
+            optMale: 'Male',
+            optFemale: 'Female',
+            lblPatMarital: 'Marital Status',
+            optSelMarital: 'Select Status',
+            optSingle: 'Single',
+            optMarried: 'Married',
+            optDivorced: 'Divorced',
+            optWidow: 'Widow',
+            lblPatJob: 'Occupation',
+            optSelJob: 'Select Occupation',
+            optJobEmp: 'Employee',
+            optJobFree: 'Free Business',
+            optJobHouse: 'Housewife',
+            optJobStud: 'Student',
+            optJobOther: 'Other',
+            lblPatPhone: 'Phone Number',
+            lblPatDate: 'Initial Visit Date',
+            btnSavePatRec: '<i class="fa-solid fa-floppy-disk"></i> Save & Open Medical Record',
+            rxTemplHead: '<i class="fa-solid fa-prescription-bottle-medical" style="color:#0d9488;"></i> Clinic Prescription Template',
+            rxTemplSub: 'Upload or change your official prescription image header.',
+            noRxText: 'No custom RX header uploaded yet.',
+            lblSelectRxImg: 'Select Prescription Image',
+            btnSaveRxImg: '<i class="fa-solid fa-cloud-arrow-up"></i> Save Compressed RX Image',
+            searchInputPh: '🔍 Search by Name or Phone Number...',
+            optAllGenders: 'All Genders',
+            optFilterMale: 'Male',
+            optFilterFemale: 'Female',
+            optAllAges: 'All Age Groups',
+            optChild: 'Children (< 18)',
+            optAdult: 'Adults (18 - 50)',
+            optSenior: 'Seniors (> 50)',
+            trashTitleText: '<i class="fa-solid fa-trash-can"></i> Trash Bin',
+            txtEmptyTrash: 'Empty Trash',
+            trashSubText: 'You can restore deleted patients or specific visits back to their original locations instantly, or empty the trash completely.',
+            txtEdit: 'Edit',
+            txtDelete: 'Delete',
+            btnAddVisitMain: '<i class="fa-solid fa-calendar-plus"></i> + Add New Visit',
+            lblDictCat: 'Category',
+            optCatDrugs: 'Medications & Doses',
+            optCatLabs: 'Lab Tests',
+            optCatScans: 'Radiology & Scans',
+            optCatNotes: 'Diagnosis & Notes',
+            optCatMh: 'Medical History Terms',
+            netTitle: '<i class="fa-solid fa-sitemap" style="color:#9333ea;"></i> Registered Users & Passwords Database',
+            rxModalTitle: '<i class="fa-solid fa-file-prescription" style="color:#0d9488;"></i> Print RX Prescription',
+            rxModeHint: 'RX ready',
+            btnPrintRxDirect: '<i class="fa-solid fa-print"></i> Print Prescription (Direct Print)',
+            btnSaveRxPdf: '<i class="fa-solid fa-file-pdf"></i> Save as PDF File',
+            btnPrintRepDirect: '<i class="fa-solid fa-print"></i> Print Medical Report (Direct Print)',
+            footerText: 'Clinic Master Network v17.85'
+        }
+    };
+
+    window.applyHtmlLanguagePack = function() {
+        const lang = (localStorage.getItem('clinic_lang') === 'ar') ? 'ar' : 'en';
+        const pack = UI_I18N_DICT[lang];
+        if (!pack) return;
+
+        document.documentElement.lang = pack.htmlLang;
+        document.documentElement.dir = pack.dir;
+
+        const htmlMap = [
+            'networkStatusBar', 'authTitle', 'authSubText', 'lblEmail', 'lblRegPhone', 'lblPass',
+            'forgotPassBtn', 'authSubmitBtn', 'authSwitchText', 'activTitle', 'activSub',
+            'lblActivCode', 'btnActivate', 'btnCancelRenew', 'txtBack', 'txtMainMenu',
+            'dropDarkModeText', 'dropSupportText', 'dropLogoutText', 'headerTitle', 'headerSub',
+            'subBannerTitle', 'btnRenew', 'founderPanelTitle', 'dynamicFounderCode', 'keyTypeHint',
+            'secGroup1', 'menuNewPatientTitle', 'menuNewPatientSub', 'menuArchiveTitle', 'menuArchiveSub',
+            'secGroup2', 'menuRxTitle', 'menuRxSub', 'menuSpecTitle', 'menuSpecSub',
+            'menuDictTitle', 'menuDictSub', 'secGroup3', 'menuAnalyticsTitle', 'menuAnalyticsSub',
+            'secGroup4', 'menuBackupTitle', 'menuBackupSub', 'menuTrashTitle', 'menuTrashSub',
+            'menuSettingsTitle', 'menuSettingsSub', 'menuPermTitle', 'menuPermSub',
+            'menuNetTitle', 'menuNetSub', 'permHeadTitle', 'permHeadSub', 'lblSecEmail',
+            'lblSecPass', 'btnSaveSec', 'btnDelSec', 'lblFeatPerm', 'pNewPat', 'pArch',
+            'pVitals', 'pRx', 'pDict', 'pAnalytics', 'pBackup', 'pTrash', 'pSettings',
+            'btnSavePerms', 'backupHeadTitle', 'backupHeadSub', 'btnExport', 'lblUploadBackup',
+            'settingsHeadTitle', 'lblCurrEmail', 'lblNewEmail', 'lblConfirmPass', 'btnUpdateEmail',
+            'lblNewPass', 'btnUpdatePass', 'txtForgotReset', 'btnSendReset', 'statTotLabel',
+            'statTodayLabel', 'statMaleLabel', 'statFemaleLabel', 'statRatioTitle',
+            'statTopDrugsTitle', 'patInfoTitle', 'lblPatName', 'lblPatAge', 'lblPatGender',
+            'optSelGender', 'optMale', 'optFemale', 'lblPatMarital', 'optSelMarital',
+            'optSingle', 'optMarried', 'optDivorced', 'optWidow', 'lblPatJob', 'optSelJob',
+            'optJobEmp', 'optJobFree', 'optJobHouse', 'optJobStud', 'optJobOther',
+            'lblPatPhone', 'lblPatDate', 'btnSavePatRec', 'rxTemplHead', 'rxTemplSub',
+            'noRxText', 'lblSelectRxImg', 'btnSaveRxImg', 'optAllGenders', 'optFilterMale',
+            'optFilterFemale', 'optAllAges', 'optChild', 'optAdult', 'optSenior',
+            'trashTitleText', 'txtEmptyTrash', 'trashSubText', 'txtEdit', 'txtDelete',
+            'btnAddVisitMain', 'lblDictCat', 'optCatDrugs', 'optCatLabs', 'optCatScans',
+            'optCatNotes', 'optCatMh', 'netTitle', 'rxModalTitle', 'rxModeHint',
+            'btnPrintRxDirect', 'btnSaveRxPdf', 'btnPrintRepDirect', 'footerText'
+        ];
+
+        htmlMap.forEach((id) => {
+            if (pack[id] !== undefined) {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = pack[id];
+            }
+        });
+
+        const phMap = {
+            authEmail: 'authEmailPh',
+            activationInput: 'activationInputPh',
+            newAccountEmail: 'newAccountEmailPh',
+            pName: 'pNamePh',
+            pAge: 'pAgePh',
+            searchInput: 'searchInputPh'
+        };
+
+        Object.keys(phMap).forEach((inputId) => {
+            const inputEl = document.getElementById(inputId);
+            const phVal = pack[phMap[inputId]];
+            if (inputEl && phVal) inputEl.placeholder = phVal;
+        });
+    };
+
     window.toggleLanguage = function() {
         let lang = localStorage.getItem('clinic_lang') || 'en';
         lang = (lang === 'ar') ? 'en' : 'ar';
         localStorage.setItem('clinic_lang', lang);
+        if (typeof window.applyHtmlLanguagePack === 'function') {
+            window.applyHtmlLanguagePack();
+        }
         location.reload();
     };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        window.applyHtmlLanguagePack();
+        setTimeout(() => {
+            if (typeof window.applyHtmlLanguagePack === 'function') {
+                window.applyHtmlLanguagePack();
+            }
+        }, 120);
+    });
 
     window.openSupportModal = function() {
         const whatsappPhone = "9647739114548";
